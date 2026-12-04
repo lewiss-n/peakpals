@@ -1,16 +1,16 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 
-/** Full Peak Pals badge logo (ring + PEAK PALS ADVENTURES). */
-export function BrandLockup({ light = false, compact = false }: { light?: boolean; compact?: boolean }) {
+/** Peak Pals badge logo (ring + PEAK PALS ADVENTURES). `light` = all-white version for photos and dark backgrounds. */
+export function BrandLockup({ light = false }: { light?: boolean }) {
   return (
     <Link href="/" className="group block shrink-0" aria-label="Peak Pals Adventures, home">
       <img
         src={light ? "/brand/peak-pals-badge-reversed.svg" : "/brand/peak-pals-badge-primary.svg"}
         alt="Peak Pals Adventures"
-        width={84}
-        height={84}
-        className={`transition-all duration-300 group-hover:-rotate-6 ${compact ? "size-14" : "size-[68px] lg:size-[84px]"}`}
+        width={64}
+        height={64}
+        className="size-[58px] transition-transform duration-500 group-hover:-rotate-6 lg:size-16"
       />
     </Link>
   );

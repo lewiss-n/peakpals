@@ -2,7 +2,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Icon } from "@/components/Icon";
-import { Ridge } from "@/components/Ridge";
+import { PageHero } from "@/components/PageHero";
 
 export const metadata: Metadata = { title: "Activities", description: "Day hikes, fitness bootcamps and virtual run challenges with Peak Pals Adventures." };
 
@@ -30,43 +30,38 @@ const BLOCKS = [
 export default function ActivitiesPage() {
   return (
     <>
-      <section className="topo">
-        <div className="wrap pb-12 pt-14">
-          <p className="kicker">Activities</p>
-          <h1 className="mt-2 max-w-3xl text-5xl sm:text-6xl">Find the way of moving that moves you</h1>
-          <p className="mt-4 max-w-2xl text-lg text-slate">Whether you want a big summit, a sweaty Saturday session or a challenge that fits around work, there&apos;s a place for you here.</p>
-          <nav className="mt-6 flex flex-wrap gap-2" aria-label="Jump to">
-            {BLOCKS.map((b) => <a key={b.id} href={`#${b.id}`} className="chip">{b.title}</a>)}
-          </nav>
-        </div>
-      </section>
+      <PageHero image="/images/forest-trail.webp" kicker="Activities" title="Find the way of moving that moves you"
+        intro="Whether you want a big summit, a sweaty Saturday session or a challenge that fits around work, there's a place for you here.">
+        <nav className="mt-8 flex flex-wrap gap-2" aria-label="Jump to">
+          {BLOCKS.map((b) => <a key={b.id} href={`#${b.id}`} className="pill pill-glass !px-4 !py-2 !text-sm hover:bg-white/25"><Icon name={b.icon} className="size-4" />{b.title}</a>)}
+        </nav>
+      </PageHero>
       {BLOCKS.map((b, i) => (
-        <section key={b.id} id={b.id} className={`scroll-mt-24 ${i % 2 ? "bg-sky" : ""}`}>
-          <div className={`wrap grid items-center gap-10 py-16 lg:grid-cols-2 ${i % 2 ? "lg:[&>*:first-child]:order-2" : ""}`}>
+        <section key={b.id} id={b.id} className="wrap section scroll-mt-20">
+          <div className={`grid items-center gap-10 lg:grid-cols-2 lg:gap-20 ${i % 2 ? "lg:[&>*:first-child]:order-2" : ""}`}>
             <div className="relative">
-              <img src={b.img} alt={b.alt} loading="lazy" className={`sticker aspect-[4/3] w-full object-cover ${i % 2 ? "rotate-1" : "-rotate-1"}`} />
-              <span className="absolute -bottom-5 left-6 flex size-20 items-center justify-center rounded-full border-2 border-navy bg-orange text-navy shadow-[4px_4px_0_#0E2348]"><Icon name={b.icon} className="size-10" /></span>
+              <img src={b.img} alt={b.alt} loading="lazy" className="aspect-[4/3] w-full rounded-[2rem] object-cover lg:aspect-[5/6]" />
+              <span className={`absolute -bottom-6 flex size-20 items-center justify-center rounded-3xl bg-orange text-navy shadow-xl ${i % 2 ? "right-8" : "left-8"}`}><Icon name={b.icon} className="size-10" /></span>
             </div>
             <div>
               <p className="kicker">{b.kicker}</p>
-              <h2 className="mt-2 text-4xl sm:text-5xl">{b.title}</h2>
-              <p className="mt-4 text-lg">{b.body}</p>
-              <ul className="mt-6 grid gap-3 sm:grid-cols-2">
-                {b.points.map((p) => <li key={p} className="flex items-center gap-2 rounded-2xl border-2 border-navy/15 bg-white px-4 py-3 font-semibold"><Icon name="check" className="size-5 text-blue" strokeWidth={2.6} />{p}</li>)}
+              <h2 className="h-section mt-4">{b.title}</h2>
+              <p className="lead mt-5">{b.body}</p>
+              <ul className="mt-8 grid gap-3 sm:grid-cols-2">
+                {b.points.map((p) => <li key={p} className="flex items-center gap-3 rounded-2xl bg-sky/70 px-4 py-3.5 font-semibold"><span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-blue text-white"><Icon name="check" className="size-3.5" strokeWidth={3} /></span>{p}</li>)}
               </ul>
-              <Link href={b.href} className="btn btn-primary mt-7">{b.cta} <Icon name="arrow" /></Link>
+              <Link href={b.href} className="btn btn-primary mt-9">{b.cta} <Icon name="arrow" /></Link>
             </div>
           </div>
         </section>
       ))}
-      <Ridge from="#F7FAFE" back="#FFF1E5" front="#FF6A00" />
-      <section className="bg-orange">
-        <div className="wrap flex flex-col items-start gap-5 py-14 sm:flex-row sm:items-center sm:justify-between">
+      <section className="wrap">
+        <div className="relative isolate flex flex-col items-start gap-6 overflow-hidden rounded-[2rem] bg-orange p-8 sm:flex-row sm:items-center sm:justify-between sm:p-12">
           <div>
-            <h2 className="text-4xl !text-navy">Bringing a group?</h2>
-            <p className="mt-2 max-w-xl text-lg">We design team-building days for offices, clubs and friend groups: hikes, bootcamps or a mix of both.</p>
+            <h2 className="h-section !text-navy">Bringing a group?</h2>
+            <p className="mt-3 max-w-xl text-lg text-navy/80">We design team-building days for offices, clubs and friend groups: hikes, bootcamps or a mix of both.</p>
           </div>
-          <Link href="/team-building" className="btn btn-primary">Plan a team day</Link>
+          <Link href="/team-building" className="btn btn-navy shrink-0">Plan a team day <Icon name="arrow" /></Link>
         </div>
       </section>
     </>

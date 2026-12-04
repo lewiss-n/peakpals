@@ -5,6 +5,8 @@ import { getAlbumBySlug } from "@/lib/queries";
 import { fmtDate } from "@/lib/format";
 import { Gallery } from "@/components/Gallery";
 import { Icon } from "@/components/Icon";
+import { Photo } from "@/components/Photo";
+import { PageHero } from "@/components/PageHero";
 
 export const dynamic = "force-dynamic";
 type Params = Promise<{ slug: string }>;
@@ -18,27 +20,30 @@ export default async function AlbumPage({ params }: { params: Params }) {
   const r = await getAlbumBySlug((await params).slug);
   if (!r) notFound();
   const { album, items } = r;
+  const cover = items.find((m) => m.kind === "IMAGE");
   return (
-    <div className="topo">
-      <section className="wrap pb-8 pt-12">
-        <Link href="/memories" className="inline-flex items-center gap-2 font-display font-bold text-blue hover:text-ember"><Icon name="arrow" className="size-4 rotate-180" />All memories</Link>
-        <div className="mt-6 grid gap-8 lg:grid-cols-[1.4fr_1fr] lg:items-end">
-          <div>
-            <p className="kicker">{fmtDate(album.date, { day: "numeric", month: "long", year: "numeric" })}{album.location ? ` · ${album.location}` : ""}</p>
-            <h1 className="mt-2 text-5xl sm:text-6xl">{album.title}</h1>
-            {album.story && <p className="mt-4 max-w-2xl text-lg">{album.story}</p>}
-          </div>
-          {album.guideNote && (
-            <div className="sticker -rotate-1 border-dashed bg-sky p-5">
-              <p className="font-display text-sm font-bold text-slate">Guide&apos;s note</p>
-              <p className="hand mt-1 text-3xl leading-tight text-ember">{album.guideNote}</p>
+    <>
+      <PageHero kicker={`${fmtDate(album.date, { day: "numeric", month: "long", year: "numeric" })}${album.location ? ` · ${album.location}` : ""}`} title={album.title}
+        crumbs={[{ href: "/", label: "Home" }, { href: "/memories", label: "Memories" }]}
+        image={cover ? undefined : "/images/winding-meadow-path.webp"}
+        imageNode={cover ? <Photo file={cover.file} thumb={cover.thumb} blur={cover.blur} alt="" priority sizes="100vw" className="absolute inset-0 -z-20 size-full animate-kenburns object-cover" /> : undefined}
+        intro={album.story ?? undefined} />
+      <section className="wrap py-14">
+        {album.guideNote && (
+          <figure className="mb-12 flex max-w-3xl gap-5 rounded-3xl bg-glow p-7">
+            <Icon name="star" className="size-7 shrink-0 text-ember" />
+            <div>
+              <blockquote className="font-display text-xl font-bold leading-snug sm:text-2xl">{album.guideNote}</blockquote>
+              <figcaption className="mt-2 text-sm font-semibold text-slate">Guide&apos;s note</figcaption>
             </div>
-          )}
+          </figure>
+        )}
+        <Gallery items={items.map((m) => ({ id: m.id, kind: m.kind, file: m.file, thumb: m.thumb, blur: m.blur, caption: m.caption, alt: m.alt, width: m.width, height: m.height, mime: m.mime }))} />
+        <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-navy/10 pt-8">
+          <Link href="/memories" className="link-arrow"><Icon name="arrow" className="size-4 rotate-180" />All albums</Link>
+          <Link href="/events" className="btn btn-orange">Join the next one <Icon name="arrow" /></Link>
         </div>
       </section>
-      <section className="wrap pb-10">
-        <Gallery items={items.map((m) => ({ id: m.id, kind: m.kind, file: m.file, thumb: m.thumb, blur: m.blur, caption: m.caption, alt: m.alt, width: m.width, height: m.height, mime: m.mime }))} />
-      </section>
-    </div>
+    </>
   );
 }

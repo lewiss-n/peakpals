@@ -79,6 +79,8 @@ export const bookings = pgTable("bookings", {
   photoConsent: boolean("photo_consent").notNull().default(false),
   dataConsent: boolean("data_consent").notNull(),
   termsAccepted: boolean("terms_accepted").notNull(),
+  /** when the booker agreed to the cancellation & refund policy pop-up */
+  policyAcceptedAt: timestamp("policy_accepted_at", { withTimezone: true }),
   notes: text("notes"),
   totalKes: integer("total_kes").notNull(),
   status: bookingStatusEnum("status").notNull().default("PENDING"),
@@ -187,3 +189,12 @@ export const merchOrders = pgTable("merch_orders", {
 
 export type Product = typeof products.$inferSelect;
 export type MerchOrder = typeof merchOrders.$inferSelect;
+
+/** Editable site text, e.g. the cancellation & refund policy. */
+export const siteContent = pgTable("site_content", {
+  key: varchar("key", { length: 64 }).primaryKey(),
+  title: varchar("title", { length: 200 }).notNull(),
+  body: text("body").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: varchar("updated_by", { length: 120 }),
+});

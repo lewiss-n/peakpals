@@ -44,3 +44,9 @@ export function toNairobiLocal(d: Date) {
   const t = new Date(d.getTime() + 3 * 3600 * 1000);
   return t.toISOString().slice(0, 16);
 }
+
+/** "About 6 h", "3 days" */
+export function fmtDuration(hours: number | null | undefined) {
+  if (!hours) return null;
+  return hours >= 48 ? `${Math.round(hours / 24)} days` : `${hours} h`;
+}

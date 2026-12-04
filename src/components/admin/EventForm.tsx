@@ -101,7 +101,7 @@ export function EventForm({ initial }: { initial?: V }) {
 
       <section className="sticker grid gap-5 bg-white p-6 md:grid-cols-[260px_1fr]">
         <h2 className="text-2xl md:col-span-2">Cover photo</h2>
-        <div className="aspect-[16/10] overflow-hidden rounded-2xl border-2 border-navy bg-sky">
+        <div className="aspect-[16/10] overflow-hidden rounded-2xl border border-navy/12 bg-sky">
           {v.coverUrl ? <img src={v.coverUrl} alt="Cover preview" className="size-full object-cover" /> : <div className="flex size-full items-center justify-center p-4 text-center text-sm text-slate">No photo: a branded illustration is shown instead</div>}
         </div>
         <div className="flex flex-col justify-center gap-3">

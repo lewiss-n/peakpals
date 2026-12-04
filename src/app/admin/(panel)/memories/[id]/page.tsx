@@ -44,7 +44,7 @@ export default async function EditAlbum({ params, searchParams }: { params: Prom
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((m) => (
             <li key={m.id} className="sticker overflow-hidden bg-white">
-              <div className="relative aspect-[4/3] border-b-2 border-navy bg-navy">
+              <div className="relative aspect-[4/3] border-b border-navy/10 bg-navy">
                 {m.kind === "IMAGE" ? <img src={mediaUrl(m.thumb ?? m.file)!} alt={m.alt ?? ""} className="size-full object-cover" loading="lazy" /> : <video src={mediaUrl(m.file)!} controls preload="metadata" className="size-full object-cover" />}
                 {a.coverMediaId === m.id && <span className="absolute left-2 top-2 rounded-full bg-orange px-3 py-1 font-display text-xs font-bold">Album cover</span>}
               </div>

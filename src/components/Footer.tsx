@@ -3,47 +3,60 @@ import Link from "next/link";
 import { site } from "@/lib/site";
 import { Icon } from "./Icon";
 import { NewsletterForm } from "./NewsletterForm";
-import { Ridge } from "./Ridge";
+
+const EXPLORE = [
+  { href: "/events", label: "Upcoming adventures" },
+  { href: "/activities", label: "Activities" },
+  { href: "/team-building", label: "Team building" },
+  { href: "/memories", label: "Memories" },
+  { href: "/shop", label: "Shop" },
+  { href: "/about", label: "About us" },
+];
 
 export function Footer() {
   return (
-    <footer className="mt-24">
-      <Ridge from="transparent" back="#1B4DA0" front="#0E2348" />
-      <div className="topo-light border-b-[6px] border-orange bg-navy text-sky">
-        <div className="wrap grid gap-12 py-14 lg:grid-cols-[1.1fr_1fr_1fr]">
-          <div className="flex flex-col gap-5">
-            <img src="/brand/peak-pals-logo-reversed.svg" alt="Peak Pals Adventures, conquer your peak" width={180} height={196} className="w-40" />
-            <p className="max-w-xs text-sky/85">Hikes, bootcamps and run challenges for everyone who wants to move, connect with nature and find their people.</p>
-          </div>
-          <div className="grid grid-cols-2 gap-8">
-            <div>
-              <h2 className="mb-3 font-display text-sm font-bold uppercase tracking-[0.2em] !text-orange">Explore</h2>
-              <ul className="space-y-2 font-semibold">
-                <li><Link className="hover:text-orange" href="/events">Upcoming events</Link></li>
-                <li><Link className="hover:text-orange" href="/activities">Activities</Link></li>
-                <li><Link className="hover:text-orange" href="/memories">Memories</Link></li>
-                <li><Link className="hover:text-orange" href="/shop">Shop</Link></li>
-                <li><Link className="hover:text-orange" href="/team-building">Team building</Link></li>
-                <li><Link className="hover:text-orange" href="/about">About us</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h2 className="mb-3 font-display text-sm font-bold uppercase tracking-[0.2em] !text-orange">Say hi</h2>
-              <ul className="space-y-2 font-semibold">
-                <li><a className="inline-flex items-center gap-2 hover:text-orange" href={`mailto:${site.email}`}><Icon name="mail" className="size-4" />Email us</a></li>
-                <li><a className="inline-flex items-center gap-2 hover:text-orange" href={`tel:${site.phone.replace(/\s/g, "")}`}><Icon name="phone" className="size-4" /><span className="whitespace-nowrap">{site.phone}</span></a></li>
-                <li><a className="inline-flex items-center gap-2 hover:text-orange" href={`https://wa.me/${site.whatsapp}`} target="_blank" rel="noopener"><Icon name="whatsapp" className="size-4" />WhatsApp</a></li>
-                {site.socials.map((s) => <li key={s.label}><a className="hover:text-orange" href={s.href} target="_blank" rel="noopener">{s.label}</a></li>)}
-              </ul>
-            </div>
+    <footer className="relative mt-24 border-t-[6px] border-orange bg-navy text-white sm:mt-32">
+
+      <div className="wrap relative pb-10 pt-16">
+        <div className="grid gap-10 border-b border-white/10 pb-14 lg:grid-cols-[1.2fr_1fr] lg:items-end">
+          <div>
+            <p className="kicker kicker-light">Stay in the loop</p>
+            <h2 className="h-section mt-4 max-w-xl !text-white">New trails, dates and drops, straight to your inbox.</h2>
           </div>
           <NewsletterForm dark />
         </div>
-        <div className="border-t border-sky/15">
-          <div className="wrap flex flex-col gap-2 py-5 text-sm text-sky/75 sm:flex-row sm:items-center sm:justify-between">
-            <p>© {new Date().getFullYear()} {site.legalName} · {site.city}</p>
-            <p className="flex gap-5"><Link href="/privacy" className="hover:text-orange">Privacy policy</Link><Link href="/terms" className="hover:text-orange">Terms &amp; conditions</Link></p>
+
+        <div className="grid gap-12 py-14 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
+          <div className="flex flex-col gap-5">
+            <img src="/brand/peak-pals-logo-reversed.svg" alt="Peak Pals Adventures, conquer your peak" width={140} height={152} className="w-32" />
+            <p className="max-w-xs text-white/70">Guided hikes, bootcamps and run challenges for everyone who wants to move, connect with nature and find their people.</p>
           </div>
+          <div>
+            <h3 className="mb-4 font-display text-sm font-bold uppercase tracking-[0.18em] !text-orange">Explore</h3>
+            <ul className="space-y-2.5 text-white/85">
+              {EXPLORE.map((l) => <li key={l.href}><Link className="transition-colors hover:text-orange" href={l.href}>{l.label}</Link></li>)}
+            </ul>
+          </div>
+          <div>
+            <h3 className="mb-4 font-display text-sm font-bold uppercase tracking-[0.18em] !text-orange">Contact</h3>
+            <ul className="space-y-2.5 text-white/85">
+              <li><a className="inline-flex items-center gap-2.5 transition-colors hover:text-orange" href={`mailto:${site.email}`}><Icon name="mail" className="size-4" />{site.email}</a></li>
+              <li><a className="inline-flex items-center gap-2.5 transition-colors hover:text-orange" href={`tel:${site.phone.replace(/\s/g, "")}`}><Icon name="phone" className="size-4" /><span className="whitespace-nowrap">{site.phone}</span></a></li>
+              <li><a className="inline-flex items-center gap-2.5 transition-colors hover:text-orange" href={`https://wa.me/${site.whatsapp}`} target="_blank" rel="noopener"><Icon name="whatsapp" className="size-4" />WhatsApp us</a></li>
+              <li className="inline-flex items-center gap-2.5 text-white/60"><Icon name="pin" className="size-4" />{site.city}</li>
+            </ul>
+          </div>
+          <div>
+            <h3 className="mb-4 font-display text-sm font-bold uppercase tracking-[0.18em] !text-orange">Follow</h3>
+            <ul className="space-y-2.5 text-white/85">
+              {site.socials.map((s) => <li key={s.label}><a className="inline-flex items-center gap-2 transition-colors hover:text-orange" href={s.href} target="_blank" rel="noopener">{s.label}<Icon name="external" className="size-3.5 opacity-60" /></a></li>)}
+            </ul>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-white/10 pt-8 text-sm text-white/55 sm:flex-row sm:items-center sm:justify-between">
+          <p>© {new Date().getFullYear()} {site.legalName} · {site.city}</p>
+          <p className="flex gap-6"><Link href="/privacy" className="hover:text-white">Privacy policy</Link><Link href="/terms" className="hover:text-white">Terms &amp; conditions</Link></p>
         </div>
       </div>
     </footer>

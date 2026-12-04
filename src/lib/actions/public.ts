@@ -32,6 +32,7 @@ const bookingSchema = z.object({
   photoConsent: z.boolean(),
   dataConsent: z.literal(true, { errorMap: () => ({ message: "Please agree to how we handle your data" }) }),
   termsAccepted: z.literal(true, { errorMap: () => ({ message: "Please accept the terms to book" }) }),
+  policyAccepted: z.literal(true, { errorMap: () => ({ message: "Please read and agree to the cancellation and refund policy" }) }),
   notes: z.string().trim().max(1000).optional(),
   website: z.string().max(0).optional(), // honeypot
 });
@@ -52,6 +53,7 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
     photoConsent: fd.get("photoConsent") === "on",
     dataConsent: fd.get("dataConsent") === "on",
     termsAccepted: fd.get("termsAccepted") === "on",
+    policyAccepted: fd.get("policyAccepted") === "on",
     notes: (fd.get("notes") as string) || undefined,
     website: (fd.get("website") as string) || undefined,
   });
@@ -90,7 +92,7 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
         participants: d.participants, participantCount: d.participants.length, hasMinors,
         guardianName: hasMinors ? d.guardianName : null, guardianPhone: hasMinors ? d.guardianPhone : null,
         guardianConsent: hasMinors ? d.guardianConsent : false, photoConsent: d.photoConsent,
-        dataConsent: true, termsAccepted: true, notes: d.notes ?? null, totalKes: total,
+        dataConsent: true, termsAccepted: true, policyAcceptedAt: new Date(), notes: d.notes ?? null, totalKes: total,
       });
       return { reference, total, title: ev.title, count: d.participants.length };
     });

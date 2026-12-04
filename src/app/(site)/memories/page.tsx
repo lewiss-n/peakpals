@@ -3,43 +3,39 @@ import type { Metadata } from "next";
 import { getAlbums } from "@/lib/queries";
 import { Photo } from "@/components/Photo";
 import { fmtDate } from "@/lib/format";
+import { Icon } from "@/components/Icon";
+import { PageHero } from "@/components/PageHero";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Memories", description: "Real photos and videos from Peak Pals hikes, bootcamps and challenges." };
 
 export default async function MemoriesPage() {
   const albums = await getAlbums();
-  const tilt = ["-rotate-2", "rotate-1", "-rotate-1", "rotate-2", "rotate-0", "-rotate-[1.5deg]"];
   return (
-    <div className="topo min-h-[60vh]">
-      <section className="wrap pb-6 pt-14">
-        <p className="kicker">The field journal</p>
-        <h1 className="mt-2 text-5xl sm:text-6xl">Memories</h1>
-        <p className="mt-3 max-w-2xl text-lg text-slate">Every photo here is real, taken by our crew on the trail with the people who were there. Open an album to relive the day.</p>
-      </section>
-      <section className="wrap py-10">
+    <>
+      <PageHero image="/images/winding-meadow-path.webp" kicker="The field journal" title="Memories"
+        intro="Every photo here is real, taken by our crew on the trail with the people who were there. Open an album to relive the day." />
+      <section className="wrap section">
         {albums.length ? (
-          <div className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-x-7 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
             {albums.map(({ album, coverFile, coverThumb, coverBlur, count }, i) => (
-              <Link key={album.id} href={`/memories/${album.slug}`} className={`reveal relative block rounded-md border-2 border-navy bg-paper p-3 pb-5 shadow-[6px_6px_0_#0E2348] transition-transform duration-200 hover:-translate-y-1 hover:rotate-0 ${tilt[i % tilt.length]}`}>
-                <span className="tape" aria-hidden />
-                <div className="aspect-[4/3] overflow-hidden rounded-sm border-2 border-navy bg-blue">
-                  {coverFile && <Photo file={coverFile} thumb={coverThumb} blur={coverBlur} alt="" className="size-full object-cover" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" />}
-                </div>
-                <div className="mt-4 flex items-start justify-between gap-3 px-1">
-                  <div>
-                    <h2 className="text-2xl">{album.title}</h2>
-                    <p className="mt-1 font-display text-sm font-bold text-ember">{fmtDate(album.date, { day: "numeric", month: "long", year: "numeric" })}{album.location ? ` · ${album.location}` : ""}</p>
+              <Link key={album.id} href={`/memories/${album.slug}`} className={`group relative block ${i === 0 ? "sm:col-span-2 lg:col-span-2" : ""}`}>
+                <div className={`relative overflow-hidden rounded-[2rem] bg-sky ${i === 0 ? "aspect-[16/10]" : "aspect-[4/3] sm:aspect-auto sm:h-full sm:min-h-[260px]"}`}>
+                  {coverFile && <Photo file={coverFile} thumb={coverThumb} blur={coverBlur} alt="" className="img-zoom absolute inset-0 size-full object-cover" sizes={i === 0 ? "(min-width: 1024px) 66vw, 100vw" : "(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"} />}
+                  <div className="absolute inset-0 bg-gradient-to-t from-navy/85 via-navy/10 to-transparent" />
+                  <span className="pill pill-glass absolute right-4 top-4"><Icon name="image" className="size-3.5" />{count} {count === 1 ? "item" : "items"}</span>
+                  <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-7">
+                    <p className="text-sm font-semibold text-white/75">{fmtDate(album.date, { day: "numeric", month: "long", year: "numeric" })}{album.location ? ` · ${album.location}` : ""}</p>
+                    <h2 className={`mt-1 !text-white ${i === 0 ? "text-3xl sm:text-4xl" : "text-2xl"}`}>{album.title}</h2>
                   </div>
-                  <span className="shrink-0 rounded-full bg-blue px-3 py-1 font-display text-sm font-bold text-sky">{count} {count === 1 ? "item" : "items"}</span>
                 </div>
               </Link>
             ))}
           </div>
         ) : (
-          <div className="sticker bg-sky p-10 text-center"><p className="font-display text-2xl font-bold text-blue">The first album is coming soon.</p></div>
+          <div className="rounded-[2rem] bg-sky p-12 text-center"><p className="font-display text-2xl font-bold">The first album is coming soon.</p></div>
         )}
       </section>
-    </div>
+    </>
   );
 }

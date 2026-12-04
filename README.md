@@ -75,13 +75,14 @@ Everything works on Vercel: bookings, merch orders, the admin panel, analytics, 
 4. Click **Deploy**. The first deployment **will stop** with "No database connected". This is expected.
 5. In the project, open **Storage**:
    - **Create Database → Neon (Postgres)**, region **Frankfurt (eu-central-1)**, and connect it to the project.
-   - **Create → Blob**, and connect it to the project.
+   - **Create → Blob**, set access to **Public**, and connect it to the project. (A private Blob store causes "Cannot use public access on a private store" during the build.)
 6. Open **Deployments** and click **Redeploy** on the latest one.
 
 During each build, `scripts/setup.ts` creates or updates the database tables, creates the admin account and, with `SEED_DEMO=true`, adds the demo events, merch and photo album. Open the deployment URL, and `/admin` to sign in.
 
 Notes:
 - The project runs in Vercel's Frankfurt region (`vercel.json`), next to the database, for the fastest response from Nairobi.
+- Demo events are dated from the day they are first added (the coming Saturdays). They are only added once, so after a few weeks they move into the past. Edit their dates in **Admin → Events**, or add new events.
 - When you go live, add your domain under **Settings → Domains**. Set `SEED_DEMO=false` once you've replaced the demo content.
 - On Vercel, photos and videos upload straight from the browser to Blob storage (no 4.5 MB limit), then photos are resized automatically.
 

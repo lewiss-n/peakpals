@@ -23,7 +23,7 @@ export default async function AdminMemories({ searchParams }: { searchParams: Pr
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map(({ a, cover, n }) => (
           <Link key={a.id} href={`/admin/memories/${a.id}`} className="sticker sticker-hover overflow-hidden bg-white">
-            <div className="aspect-[4/3] border-b-2 border-navy bg-sky">{cover ? <img src={mediaUrl(cover)!} alt="" className="size-full object-cover" /> : <div className="flex size-full items-center justify-center text-slate"><Icon name="camera" className="size-10" /></div>}</div>
+            <div className="aspect-[4/3] border-b border-navy/10 bg-sky">{cover ? <img src={mediaUrl(cover)!} alt="" className="size-full object-cover" /> : <div className="flex size-full items-center justify-center text-slate"><Icon name="camera" className="size-10" /></div>}</div>
             <div className="p-4">
               <p className="font-display text-xl font-bold text-blue">{a.title}</p>
               <p className="text-sm text-slate">{fmtDate(a.date, { day: "numeric", month: "short", year: "numeric" })} · {n} item{n === 1 ? "" : "s"} · {a.published ? "Live" : "Hidden"}</p>

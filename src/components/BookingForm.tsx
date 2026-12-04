@@ -1,21 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createBooking, type FormState } from "@/lib/actions/public";
 import { kes } from "@/lib/format";
 import { site } from "@/lib/site";
 import { Icon } from "./Icon";
+import { PolicyText } from "./PolicyText";
 
 type P = { name: string; age: string };
 
-export function BookingForm({ eventId, price, maxSpots, title }: { eventId: string; price: number; maxSpots: number; title: string }) {
+export function BookingForm({ eventId, price, maxSpots, title, policy }: { eventId: string; price: number; maxSpots: number; title: string; policy: { title: string; body: string } }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createBooking, { ok: false });
   const [lead, setLead] = useState({ leadName: "", email: "", phone: "" });
   const [people, setPeople] = useState<P[]>([{ name: "", age: "" }]);
   const [guardian, setGuardian] = useState({ guardianName: "", guardianPhone: "" });
   const [checks, setChecks] = useState({ guardianConsent: false, photoConsent: false, dataConsent: false, termsAccepted: false });
   const [notes, setNotes] = useState("");
+  const [agreed, setAgreed] = useState(false);
+  const [thenSubmit, setThenSubmit] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const dlg = useRef<HTMLDialogElement>(null);
+  const openPolicy = (submit = false) => { setThenSubmit(submit); dlg.current?.showModal(); };
+  const agreeAndBook = () => {
+    flushSync(() => setAgreed(true));
+    dlg.current?.close();
+    if (thenSubmit) formRef.current?.requestSubmit();
+  };
   const minors = people.some((p) => p.age !== "" && Number(p.age) < 18);
   const err = state.errors ?? {};
 
@@ -23,7 +35,7 @@ export function BookingForm({ eventId, price, maxSpots, title }: { eventId: stri
     const d = state.data as { reference: string; total: number; count: number };
     return (
       <div className="mt-5 text-center" role="status">
-        <div className="mx-auto flex size-16 items-center justify-center rounded-full border-2 border-navy bg-blue text-white"><Icon name="check" className="size-9" strokeWidth={3} /></div>
+        <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-navy/12 bg-blue text-white"><Icon name="check" className="size-9" strokeWidth={3} /></div>
         <h3 className="mt-4 text-3xl">You&apos;re in!</h3>
         <p className="mt-2">{d.count === 1 ? "1 spot" : `${d.count} spots`} reserved on <b>{title}</b>.</p>
         <div className="mt-4 rounded-2xl border-2 border-dashed border-navy/30 bg-sky p-4 text-left">
@@ -41,7 +53,9 @@ export function BookingForm({ eventId, price, maxSpots, title }: { eventId: stri
   const fieldErr = (k: string) => err[k] && <p className="mt-1 text-sm font-semibold text-ember" id={`${k}-err`}>{err[k]}</p>;
 
   return (
-    <form action={action} className="mt-5 flex flex-col gap-4" noValidate>
+    <>
+    <form ref={formRef} action={action} className="flex flex-col gap-4" noValidate
+      onSubmit={(e) => { if (!agreed) { e.preventDefault(); openPolicy(true); } }}>
       <input type="hidden" name="eventId" value={eventId} />
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
       <h3 className="text-2xl">Book your spot</h3>
@@ -64,7 +78,7 @@ export function BookingForm({ eventId, price, maxSpots, title }: { eventId: stri
         </div>
       </div>
 
-      <fieldset className="rounded-2xl border-2 border-navy/15 p-4">
+      <fieldset className="rounded-2xl border border-navy/15 p-4">
         <legend className="px-1 font-display text-sm font-bold text-blue">Who&apos;s coming? (ages 13+)</legend>
         <div className="flex flex-col gap-3">
           {people.map((p, i) => (
@@ -80,7 +94,7 @@ export function BookingForm({ eventId, price, maxSpots, title }: { eventId: stri
                 {err[`participants.${i}.age`] && <p className="mt-1 text-sm font-semibold text-ember">{err[`participants.${i}.age`]}</p>}
               </div>
               {people.length > 1 && (
-                <button type="button" onClick={() => setPeople((ps) => ps.filter((_, j) => j !== i))} className="mt-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-navy/20 hover:border-ember" aria-label={`Remove participant ${i + 1}`}>
+                <button type="button" onClick={() => setPeople((ps) => ps.filter((_, j) => j !== i))} className="mt-1 inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-navy/20 hover:border-ember" aria-label={`Remove participant ${i + 1}`}>
                   <Icon name="x" className="size-4" />
                 </button>
               )}
@@ -137,11 +151,16 @@ export function BookingForm({ eventId, price, maxSpots, title }: { eventId: stri
           <span>I accept the <Link href="/terms" className="underline" target="_blank">terms &amp; conditions</Link>, including the 13+ age requirement.</span>
         </label>
         {fieldErr("termsAccepted")}
+        <label className="flex gap-3">
+          <input type="checkbox" name="policyAccepted" className="mt-0.5 size-5 shrink-0 accent-blue" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} aria-invalid={!!err.policyAccepted} />
+          <span>I agree to the <button type="button" onClick={() => openPolicy(false)} className="underline">cancellation &amp; refund policy</button>, for myself and everyone in this booking.</span>
+        </label>
+        {fieldErr("policyAccepted")}
       </div>
 
       {state.message && !state.ok && <p role="alert" className="rounded-2xl bg-ember/10 p-3 font-semibold text-ember">{state.message}</p>}
 
-      <div className="flex items-center justify-between gap-3 border-t-2 border-navy pt-4">
+      <div className="flex items-center justify-between gap-3 border-t border-navy/10 pt-4">
         <div>
           <p className="text-sm text-slate">Total for {people.length} {people.length === 1 ? "person" : "people"}</p>
           <p className="font-display text-2xl font-bold text-blue">{kes(price * people.length)}</p>
@@ -149,5 +168,28 @@ export function BookingForm({ eventId, price, maxSpots, title }: { eventId: stri
         <button className="btn btn-primary" disabled={pending}>{pending ? "Saving…" : "Reserve spots"}</button>
       </div>
     </form>
+
+    <dialog ref={dlg} aria-labelledby="policy-title" className="m-auto w-[min(640px,calc(100vw-2rem))] max-h-[min(760px,calc(100dvh-2rem))] overflow-hidden rounded-3xl bg-white p-0 text-navy shadow-2xl backdrop:bg-navy/70 backdrop:backdrop-blur-sm">
+      <div className="flex max-h-[min(760px,calc(100dvh-2rem))] flex-col">
+        <div className="flex items-start justify-between gap-4 border-b border-navy/10 px-6 pb-4 pt-6 sm:px-8">
+          <div>
+            <p className="kicker">Please read before booking</p>
+            <h2 id="policy-title" className="mt-3 text-2xl sm:text-3xl">{policy.title}</h2>
+          </div>
+          <button type="button" onClick={() => dlg.current?.close()} className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-sky hover:bg-navy/10" aria-label="Close"><Icon name="x" className="size-5" /></button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-6 py-5 text-[15px] text-navy/85 sm:px-8">
+          <PolicyText body={policy.body} />
+        </div>
+        <div className="border-t border-navy/10 bg-paper px-6 py-5 sm:px-8">
+          <p className="text-sm text-slate">By agreeing, you accept this policy for yourself and everyone in this booking.</p>
+          <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => dlg.current?.close()} className="btn btn-ghost">Close</button>
+            <button type="button" onClick={agreeAndBook} disabled={pending} className="btn btn-orange">{thenSubmit ? "I agree, reserve my spots" : "I agree"}</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+    </>
   );
 }

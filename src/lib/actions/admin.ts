@@ -294,3 +294,33 @@ export async function setMerchOrderStatus(fd: FormData) {
   revalidatePath("/admin/merch/orders");
   revalidatePath("/admin");
 }
+
+/* ---------- Editable site text (refund policy, terms) ---------- */
+
+const CONTENT_PAGES: Record<string, string> = { "cancellation-policy": "/admin/policy", terms: "/admin/terms" };
+
+export async function saveContent(_p: FormState, fd: FormData): Promise<FormState> {
+  const s = await requireAdmin();
+  const key = String(fd.get("key") ?? "");
+  if (!CONTENT_PAGES[key]) return { ok: false, message: "Unknown page." };
+  const parsed = z.object({ title: z.string().trim().min(3).max(200), body: z.string().trim().min(20).max(50000) })
+    .safeParse({ title: fd.get("title"), body: String(fd.get("body") ?? "").replace(/\r\n/g, "\n") });
+  if (!parsed.success) return { ok: false, message: "Add a title and the text (at least a sentence)." };
+  const now = new Date();
+  await db.insert(schema.siteContent).values({ key, ...parsed.data, updatedAt: now, updatedBy: s.name })
+    .onConflictDoUpdate({ target: schema.siteContent.key, set: { ...parsed.data, updatedAt: now, updatedBy: s.name } });
+  revalidatePath("/terms");
+  revalidatePath("/events", "layout");
+  revalidatePath(CONTENT_PAGES[key]);
+  return { ok: true, message: key === "terms" ? "Terms saved. The terms & conditions page now shows this version." : "Policy saved. New bookings will see this version." };
+}
+
+export async function resetContent(fd: FormData) {
+  await requireAdmin();
+  const key = String(fd.get("key") ?? "");
+  if (!CONTENT_PAGES[key]) return;
+  await db.delete(schema.siteContent).where(eq(schema.siteContent.key, key));
+  revalidatePath("/terms");
+  revalidatePath("/events", "layout");
+  redirect(`${CONTENT_PAGES[key]}?reset=1`);
+}

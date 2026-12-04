@@ -24,7 +24,7 @@ export function MerchOrderForm({ productId, price, sizes, colors, name: productN
     const d = state.data as { reference: string; total: number; quantity: number };
     return (
       <div className="text-center" role="status">
-        <div className="mx-auto flex size-16 items-center justify-center rounded-full border-2 border-navy bg-blue text-white"><Icon name="check" className="size-9" strokeWidth={3} /></div>
+        <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-navy/12 bg-blue text-white"><Icon name="check" className="size-9" strokeWidth={3} /></div>
         <h2 className="mt-4 text-3xl">Order received!</h2>
         <p className="mt-2">{d.quantity} × <b>{productName}</b></p>
         <div className="mt-4 rounded-2xl border-2 border-dashed border-navy/30 bg-sky p-4 text-left">
@@ -71,9 +71,9 @@ export function MerchOrderForm({ productId, price, sizes, colors, name: productN
       <div>
         <span className="label" id="qty-label">Quantity</span>
         <div className="inline-flex items-center gap-2" role="group" aria-labelledby="qty-label">
-          <button type="button" className="inline-flex size-11 items-center justify-center rounded-full border-2 border-navy bg-paper disabled:opacity-40" onClick={() => setV({ ...v, quantity: Math.max(1, v.quantity - 1) })} disabled={v.quantity <= 1} aria-label="One fewer"><Icon name="minus" className="size-4" /></button>
+          <button type="button" className="inline-flex size-11 items-center justify-center rounded-full border border-navy/12 bg-paper disabled:opacity-40" onClick={() => setV({ ...v, quantity: Math.max(1, v.quantity - 1) })} disabled={v.quantity <= 1} aria-label="One fewer"><Icon name="minus" className="size-4" /></button>
           <output className="w-10 text-center font-display text-2xl font-bold" aria-live="polite">{v.quantity}</output>
-          <button type="button" className="inline-flex size-11 items-center justify-center rounded-full border-2 border-navy bg-paper disabled:opacity-40" onClick={() => setV({ ...v, quantity: Math.min(20, v.quantity + 1) })} disabled={v.quantity >= 20} aria-label="One more"><Icon name="plus" className="size-4" /></button>
+          <button type="button" className="inline-flex size-11 items-center justify-center rounded-full border border-navy/12 bg-paper disabled:opacity-40" onClick={() => setV({ ...v, quantity: Math.min(20, v.quantity + 1) })} disabled={v.quantity >= 20} aria-label="One more"><Icon name="plus" className="size-4" /></button>
           <input type="hidden" name="quantity" value={v.quantity} />
         </div>
         {E("quantity")}
@@ -108,7 +108,7 @@ export function MerchOrderForm({ productId, price, sizes, colors, name: productN
       </label>
       {E("dataConsent")}
       {state.message && !state.ok && <p role="alert" className="rounded-2xl bg-ember/10 p-3 font-semibold text-ember">{state.message}</p>}
-      <div className="flex items-center justify-between gap-3 border-t-2 border-navy pt-4">
+      <div className="flex items-center justify-between gap-3 border-t border-navy/10 pt-4">
         <div><p className="text-sm text-slate">Total</p><p className="font-display text-2xl font-bold text-blue">{kes(price * v.quantity)}</p></div>
         <button className="btn btn-primary" disabled={pending}>{pending ? "Placing order…" : "Place order"}</button>
       </div>

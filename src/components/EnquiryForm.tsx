@@ -16,7 +16,7 @@ export function EnquiryForm() {
   if (state.ok) {
     return (
       <div className="mt-6 text-center" role="status">
-        <div className="mx-auto flex size-16 items-center justify-center rounded-full border-2 border-navy bg-blue text-white"><Icon name="check" className="size-9" strokeWidth={3} /></div>
+        <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-navy/12 bg-blue text-white"><Icon name="check" className="size-9" strokeWidth={3} /></div>
         <p className="mt-4 font-display text-2xl font-bold text-blue">Enquiry received!</p>
         <p className="mt-2">{state.message}</p>
       </div>

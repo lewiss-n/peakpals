@@ -36,7 +36,7 @@ export default async function AdminMerch({ searchParams }: { searchParams: Promi
           const t = p.images[0] ? tmap.get(p.images[0]) : null;
           return (
             <div key={p.id} className="sticker flex flex-col overflow-hidden bg-white">
-              <div className="relative aspect-[4/3] border-b-2 border-navy bg-sky">
+              <div className="relative aspect-[4/3] border-b border-navy/10 bg-sky">
                 {t ? <img src={mediaUrl(t)!} alt="" className="size-full object-cover" /> : <ProductArt art={p.art} className="size-full" />}
                 <div className="absolute left-2 top-2 flex flex-wrap gap-1">
                   {!p.published && <span className="rounded-full bg-navy px-2.5 py-0.5 font-display text-xs font-bold text-sky">Hidden</span>}

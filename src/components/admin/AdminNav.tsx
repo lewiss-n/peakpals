@@ -12,6 +12,8 @@ const NAV = [
   { href: "/admin/merch", label: "Merch shop", icon: "shirt" },
   { href: "/admin/enquiries", label: "Enquiries", icon: "inbox" },
   { href: "/admin/subscribers", label: "Subscribers", icon: "mail" },
+  { href: "/admin/policy", label: "Refund policy", icon: "check" },
+  { href: "/admin/terms", label: "Terms & conditions", icon: "doc" },
   { href: "/admin/settings", label: "Settings", icon: "users" },
 ];
 

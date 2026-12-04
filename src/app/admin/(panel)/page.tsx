@@ -43,7 +43,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <h1 className="mt-1 text-4xl">Dashboard</h1>
           <p className="mt-1 flex items-center gap-2 text-slate"><span className="relative flex size-2.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-trail opacity-60" /><span className="relative inline-flex size-2.5 rounded-full bg-trail" /></span>{d.live} {d.live === 1 ? "visitor" : "visitors"} on the site right now</p>
         </div>
-        <nav className="flex gap-1 rounded-full border-2 border-navy bg-white p-1" aria-label="Date range">
+        <nav className="flex gap-1 rounded-full border border-navy/12 bg-white p-1" aria-label="Date range">
           {(Object.keys(RANGES) as RangeKey[]).map((k) => (
             <Link key={k} href={`/admin?range=${k}`} aria-current={k === range ? "page" : undefined}
               className={`rounded-full px-4 py-1.5 font-display text-sm font-bold ${k === range ? "bg-blue text-sky" : "hover:bg-sky"}`}>Last {RANGES[k]} days</Link>

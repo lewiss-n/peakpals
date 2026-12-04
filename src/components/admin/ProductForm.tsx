@@ -93,7 +93,7 @@ export function ProductForm({ initial }: { initial?: V }) {
         <p className="text-sm text-slate">Upload real photos of the item (JPG, PNG or WebP, up to 25 MB each). The first photo is the main one. Without photos, the shop shows a branded illustration instead:</p>
         {!v.images.length && (
           <div className="flex flex-wrap items-end gap-4">
-            <div className="w-36 overflow-hidden rounded-2xl border-2 border-navy"><ProductArt art={v.art} className="block w-full" /></div>
+            <div className="w-36 overflow-hidden rounded-2xl border border-navy/12"><ProductArt art={v.art} className="block w-full" /></div>
             <div>
               <label className="label" htmlFor="art">Illustration style</label>
               <select id="art" name="art" className="field" value={v.art} onChange={set("art")}>{ARTS.map(([a, l]) => <option key={a} value={a}>{l}</option>)}</select>
@@ -104,7 +104,7 @@ export function ProductForm({ initial }: { initial?: V }) {
         {v.images.length > 0 && (
           <ul className="flex flex-wrap gap-4">
             {v.images.map((im, i) => (
-              <li key={im.id} className="w-40 overflow-hidden rounded-2xl border-2 border-navy bg-sky">
+              <li key={im.id} className="w-40 overflow-hidden rounded-2xl border border-navy/12 bg-sky">
                 <div className="relative aspect-square">
                   <img src={im.url} alt={`Photo ${i + 1}`} className="size-full object-cover" />
                   {i === 0 && <span className="absolute left-2 top-2 rounded-full bg-orange px-2 py-0.5 font-display text-xs font-bold">Main</span>}

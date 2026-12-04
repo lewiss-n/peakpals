@@ -51,7 +51,7 @@ export function Uploader({ albumId }: { albumId: string }) {
       {jobs.length > 0 && (
         <ul className="mt-4 flex flex-col gap-2" aria-live="polite">
           {jobs.map((j, i) => (
-            <li key={i} className="flex items-center gap-3 rounded-2xl border-2 border-navy/10 bg-white px-4 py-2 text-sm">
+            <li key={i} className="flex items-center gap-3 rounded-2xl border border-navy/10 bg-white px-4 py-2 text-sm">
               <span className="min-w-0 flex-1 truncate font-semibold">{j.name}</span>
               {j.status === "error" ? <span className="font-semibold text-ember">{j.msg ?? "Failed"}</span>
                 : j.status === "done" ? <span className="inline-flex items-center gap-1 font-semibold text-blue"><Icon name="check" className="size-4" strokeWidth={3} />Added</span>

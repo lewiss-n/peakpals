@@ -1,48 +1,61 @@
 import Link from "next/link";
 import type { EventRow } from "@/lib/queries";
-import { ACTIVITY, ZONE, dayMonth, fmtDate, fmtTime, kes } from "@/lib/format";
+import { ACTIVITY, ZONE, dayMonth, fmtDate, fmtDuration, fmtTime, kes } from "@/lib/format";
 import { DifficultyBadge } from "./Difficulty";
 import { EventArt } from "./EventArt";
 import { Icon } from "./Icon";
 import { Photo } from "./Photo";
-import { SpotsBar } from "./SpotsBar";
 
-export function EventCard({ row, index = 0 }: { row: EventRow; index?: number }) {
+export function EventCard({ row, index = 0, className = "" }: { row: EventRow; index?: number; className?: string }) {
   const e = row.event;
   const left = Math.max(0, e.capacity - row.booked);
+  const hot = left > 0 && left <= Math.max(3, e.capacity * 0.2);
   const dm = dayMonth(e.startsAt);
+  const stats = [
+    fmtDuration(e.durationHours) && { icon: "clock", v: fmtDuration(e.durationHours)! },
+    e.distanceKm && { icon: "route", v: `${e.distanceKm} km` },
+    e.elevationGainM && { icon: "climb", v: `${e.elevationGainM.toLocaleString()} m` },
+  ].filter(Boolean) as { icon: string; v: string }[];
+
   return (
-    <article className="sticker sticker-hover group relative flex flex-col overflow-hidden reveal">
-      <div className="relative aspect-[16/10] overflow-hidden border-b-2 border-navy bg-blue">
+    <article className={`group relative flex flex-col ${className}`}>
+      <div className="relative aspect-[4/3] overflow-hidden rounded-3xl bg-sky">
         {row.coverFile ? (
-          <Photo file={row.coverFile} thumb={row.coverThumb} blur={row.coverBlur} alt="" className="size-full object-cover transition-transform duration-500 group-hover:scale-105" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" />
+          <Photo file={row.coverFile} thumb={row.coverThumb} blur={row.coverBlur} alt="" className="img-zoom size-full object-cover" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 90vw" />
         ) : (
-          <EventArt difficulty={e.difficulty} activity={e.activity} seed={index} className="size-full transition-transform duration-500 group-hover:scale-105" />
+          <EventArt difficulty={e.difficulty} activity={e.activity} seed={index} className="img-zoom size-full" />
         )}
-        <div className="absolute left-3 top-3 rounded-2xl border-2 border-navy bg-sky px-3 py-1.5 text-center leading-none shadow-[3px_3px_0_#0E2348]">
-          <div className="font-display text-xs font-bold uppercase text-ember">{dm.mon}</div>
-          <div className="font-display text-2xl font-bold text-navy">{dm.day}</div>
+        <div className="absolute inset-0 bg-gradient-to-t from-navy/55 via-transparent to-navy/10" aria-hidden />
+        <div className="absolute left-3.5 top-3.5 rounded-2xl bg-white px-3 py-2 text-center leading-none shadow-sm">
+          <div className="font-display text-[11px] font-bold uppercase tracking-wider text-ember">{dm.mon}</div>
+          <div className="mt-0.5 font-display text-2xl font-bold text-navy">{dm.day}</div>
         </div>
-        <span className="absolute right-3 top-3 rounded-full border-2 border-navy bg-paper px-3 py-1 font-display text-xs font-bold text-navy">
-          {ACTIVITY[e.activity].label}
-        </span>
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <div className="flex flex-wrap items-center gap-2">
+        <span className="pill pill-glass absolute right-3.5 top-3.5">{ACTIVITY[e.activity].label}</span>
+        <div className="absolute inset-x-3.5 bottom-3.5 flex items-end justify-between gap-2">
           <DifficultyBadge level={e.difficulty} size="sm" />
-          <span className="text-sm font-semibold text-slate">{ZONE[e.zone]}</span>
+          {left === 0 ? <span className="pill bg-navy text-white">Fully booked</span> : hot ? <span className="pill bg-orange text-navy">Only {left} left</span> : null}
         </div>
-        <h3 className="text-2xl">
+      </div>
+
+      <div className="flex flex-1 flex-col px-1 pt-4">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-slate">
+          <Icon name="pin" className="size-4 text-orange" />{e.region}<span className="text-navy/25">·</span>{ZONE[e.zone]}
+        </p>
+        <h3 className="mt-1.5 text-[1.35rem] leading-tight transition-colors group-hover:text-blue">
           <Link href={`/events/${e.slug}`} className="after:absolute after:inset-0 focus-visible:outline-none">{e.title}</Link>
         </h3>
-        <p className="flex items-center gap-1.5 text-sm font-semibold text-slate"><Icon name="pin" className="size-4 text-orange" />{e.region}</p>
-        <p className="line-clamp-2 text-[15px] text-navy/80">{e.summary}</p>
-        <dl className="mt-auto grid grid-cols-3 gap-2 border-t-2 border-dashed border-navy/15 pt-3 text-sm">
-          <div><dt className="text-xs font-bold text-slate">When</dt><dd className="font-semibold">{fmtDate(e.startsAt, { weekday: "short" })} {fmtTime(e.startsAt)}</dd></div>
-          <div><dt className="text-xs font-bold text-slate">{e.distanceKm ? "Distance" : "Length"}</dt><dd className="font-semibold">{e.distanceKm ? `${e.distanceKm} km` : e.durationHours ? `${e.durationHours} h` : "–"}</dd></div>
-          <div><dt className="text-xs font-bold text-slate">Price</dt><dd className="font-semibold">{kes(e.priceKes)}</dd></div>
-        </dl>
-        <SpotsBar left={left} capacity={e.capacity} />
+        <p className="mt-1 text-sm text-slate">{fmtDate(e.startsAt, { weekday: "long", day: "numeric", month: "long" })} · {fmtTime(e.startsAt)}</p>
+        {stats.length > 0 && (
+          <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-navy/80">
+            {stats.map((s) => <li key={s.icon} className="flex items-center gap-1.5"><Icon name={s.icon} className="size-4 text-blue" />{s.v}</li>)}
+          </ul>
+        )}
+        <div className="mt-auto flex items-end justify-between gap-3 pt-4">
+          <p className="leading-tight"><span className="block text-xs font-semibold text-slate">Per person</span><span className="font-display text-xl font-bold text-navy">{kes(e.priceKes)}</span></p>
+          <span className="inline-flex size-11 items-center justify-center rounded-full bg-sky text-blue transition-colors group-hover:bg-orange group-hover:text-navy" aria-hidden>
+            <Icon name="arrow" className="size-5" />
+          </span>
+        </div>
       </div>
     </article>
   );
