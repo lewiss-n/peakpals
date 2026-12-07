@@ -28,42 +28,145 @@ On first start the app automatically:
 
 Generate a strong `AUTH_SECRET` with `openssl rand -base64 48`.
 
-### Going live on a server with HTTPS
+## Production on a VPS with Nginx Proxy Manager
 
-On a Linux VPS with a domain pointing at it:
+This is the recommended production setup: a Linux server running Docker, with
+[Nginx Proxy Manager](https://nginxproxymanager.com) (NPM) in front for HTTPS. It uses
+`docker-compose.prod.yml`, which:
+
+- publishes **no ports** to the internet: NPM reaches the site over the shared `proxy` Docker network
+  (Docker-published ports bypass UFW, so this matters),
+- forces secure cookies and turns demo content off by default,
+- runs a **backup** container that saves the database and uploads every night.
+
+### How updates reach the server
+
+The server is too small to build the site, so the work is split:
+
+1. **GitHub builds.** On every push to `master`, GitHub Actions (`.github/workflows/build-image.yml`) builds
+   the Docker image and stores it in GitHub's container registry as `ghcr.io/lewiss-n/peakpals:latest`
+   (plus `:sha-<commit>` for each version). It doesn't touch the server.
+2. **The server fetches.** Every 5 minutes, `scripts/auto-update.sh` checks for a newer `:latest`. If there
+   is one, it pulls it, restarts the site and waits for it to report healthy. If the new version doesn't
+   come up healthy, the script **rolls back** to the previous one by itself and skips that version until a
+   newer one is built. Everything is logged to `~/apps/peak-pals/auto-update.log`.
+
+So a change goes live about 5 to 10 minutes after you push: the build time plus the next check.
+
+### One-time setup
+
+Before you start: the server has Docker, Nginx Proxy Manager is running on the `proxy` network, and your
+domain's DNS has `A` records for `@` and `www` pointing at the server's IP.
+
+**1. Build the first image.** Commit and push to `master`, then wait for the run in the repository's
+**Actions** tab to go green (about 5 minutes the first time).
+
+**2. Copy the server files.** From the project folder on your computer:
 
 ```bash
-# in .env
-DOMAIN=peakpals.co.ke
-SITE_URL=https://peakpals.co.ke
-COOKIE_SECURE=true
-
-docker compose --profile https up -d --build
+ssh hiker@YOUR_SERVER_IP "mkdir -p ~/apps/peak-pals/scripts"
+scp docker-compose.prod.yml hiker@YOUR_SERVER_IP:~/apps/peak-pals/
+scp scripts/auto-update.sh scripts/install-auto-update.sh scripts/backup-loop.sh hiker@YOUR_SERVER_IP:~/apps/peak-pals/scripts/
+scp .env.production.example hiker@YOUR_SERVER_IP:~/apps/peak-pals/.env
 ```
 
-This adds [Caddy](https://caddyserver.com), which gets and renews a free HTTPS certificate automatically. Ports 80 and 443 must be open. If you use your own reverse proxy (Nginx, Cloudflare Tunnel, etc.), skip the profile and proxy to port 3000. Forward the `Host` and `X-Forwarded-Proto` headers, and allow request bodies of at least 250 MB for video uploads.
+Copy these again only if you change them in the repo. Normal code changes don't need it.
 
-### Updating
+**3. Fill in the settings** on the server:
 
 ```bash
-git pull   # or copy in the new files
-docker compose up -d --build
+ssh hiker@YOUR_SERVER_IP
+nano ~/apps/peak-pals/.env      # fill in every value; make secrets with: openssl rand -base64 48
+chmod 600 ~/apps/peak-pals/.env
 ```
 
-Database migrations run automatically on start.
+**4. Let the server read the image.** The image is private, so the server needs a read-only GitHub token:
+on GitHub go to **Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new
+token**, tick only **`read:packages`**, and set an expiry. Then on the server:
+
+```bash
+docker login ghcr.io -u YOUR_GITHUB_USERNAME     # paste the token as the password
+```
+
+Docker saves it in `~/.docker/config.json`; that token can only download images. When it expires, the log
+says the pull failed: make a new token and run `docker login` again. (Alternatively, make the package public
+under your GitHub profile → **Packages** → `peakpals` → **Package settings**. The image holds the built site,
+no secrets, so this is safe and removes the need for a token.)
+
+**5. Start the site and switch on automatic updates:**
+
+```bash
+cd ~/apps/peak-pals
+bash scripts/install-auto-update.sh     # adds the 5-minute check to cron
+scripts/auto-update.sh                  # first run: pulls the image and starts everything
+```
+
+**6. Add the site in Nginx Proxy Manager** (Hosts → Proxy Hosts → Add Proxy Host):
+
+| Tab | Setting |
+|---|---|
+| Details | Domain names: `peakpals.co.ke`, `www.peakpals.co.ke` · Scheme: `http` · Forward hostname: `peakpals-web` · Forward port: `3000` · **Block common exploits** on · **Websockets support** on |
+| SSL | Request a new SSL certificate · **Force SSL** · **HTTP/2 support** · **HSTS enabled** |
+| Advanced | `client_max_body_size 250m;` (so video uploads aren't cut off) |
+
+Open `https://your-domain`, then `/admin` and sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Change the
+password under **Admin → Settings**. Check the log for `[launch-check]` warnings about placeholder values:
+
+```bash
+cd ~/apps/peak-pals && docker compose -f docker-compose.prod.yml logs web | grep -E "bootstrap|launch-check"
+```
+
+### Day to day
+
+| To… | Do this |
+|---|---|
+| Release a change | Push to `master`. It's live within about 10 minutes. |
+| Update right now | On the server: `~/apps/peak-pals/scripts/auto-update.sh` |
+| See what happened | `tail -n 30 ~/apps/peak-pals/auto-update.log` |
+| Change a setting in `.env` | `cd ~/apps/peak-pals && docker compose -f docker-compose.prod.yml up -d` |
+| Go back to an older version | In `.env` set `WEB_IMAGE=ghcr.io/lewiss-n/peakpals:sha-<commit>` (the tags are listed in the Actions run summary), then `docker compose -f docker-compose.prod.yml up -d`. Automatic updates pause while a version is pinned; remove the line to resume. |
+| Stop automatic updates | `crontab -l \| grep -v peakpals-auto-update \| crontab -` |
+
+Database migrations run automatically when the site starts.
 
 ### Backups
 
-Your data lives in two Docker volumes: `pgdata` (database) and `uploads` (photos and videos).
+The `backup` container writes to `~/apps/peak-pals/backups` every night at `BACKUP_TIME` (default 02:30),
+and once on start-up if today's backup hasn't run:
+
+- `backups/db/peakpals-<date>.dump`: the database, kept `DB_KEEP_DAYS` (default 14)
+- `backups/uploads/uploads-<date>.tar.gz`: all photos and videos, kept `UPLOADS_KEEP_DAYS` (default 3)
+
+Check it's working: `docker compose -f docker-compose.prod.yml logs backup`.
+
+**Keep a copy off the server.** If the droplet is lost, so is `./backups`. Turn on DigitalOcean's weekly
+droplet backups, and/or copy the folder to your computer regularly:
 
 ```bash
-# database
-docker compose exec -T db pg_dump -U peakpals peakpals > backup-$(date +%F).sql
-# uploads
-docker run --rm -v peak-pals_uploads:/data -v "$PWD":/backup alpine tar czf /backup/uploads-$(date +%F).tgz -C /data .
+scp -r hiker@YOUR_SERVER_IP:~/apps/peak-pals/backups ./peak-pals-backups
 ```
 
-The volume name prefix comes from the folder name; check it with `docker volume ls`. Restore the database with `docker compose exec -T db psql -U peakpals peakpals < backup.sql`.
+**Restore** (replaces the current data):
+
+```bash
+cd ~/apps/peak-pals
+C="docker compose -f docker-compose.prod.yml"
+# database
+$C exec -T db pg_restore -U peakpals -d peakpals --clean --if-exists --no-owner < backups/db/peakpals-YYYY-MM-DD_HHMM.dump
+# uploads (the volume is named peakpals_uploads)
+docker run --rm -v peakpals_uploads:/restore -v "$PWD/backups:/backups:ro" alpine \
+  tar -xzf /backups/uploads/uploads-YYYY-MM-DD_HHMM.tar.gz -C /restore
+$C restart web
+```
+
+### Servers without Nginx Proxy Manager
+
+The plain `docker-compose.yml` includes an optional [Caddy](https://caddyserver.com) proxy that gets HTTPS
+certificates automatically. Set `DOMAIN`, `SITE_URL=https://…`, `COOKIE_SECURE=true` and `SEED_DEMO=false`
+in `.env`, then run `docker compose --profile https up -d --build`. Ports 80 and 443 must be free.
+Without the profile, the site only listens on `127.0.0.1:3000` (for local use).
+
+---
 
 ## Deploy a demo on Vercel
 
@@ -92,8 +195,9 @@ Notes:
 
 | Where | What |
 |---|---|
-| `src/lib/site.ts` | Email, phone, WhatsApp number, M-Pesa Paybill number and social media links (currently placeholders). |
-| `src/app/(site)/privacy/page.tsx` and `terms/page.tsx` | Retention periods, refund policy and liability wording in `[brackets]`. Have an advocate review both pages. |
+| `.env` on the server | `SITE_EMAIL`, `SITE_PHONE`, `SITE_WHATSAPP`, `MPESA_PAYBILL` and the social links (`INSTAGRAM_URL`, `TIKTOK_URL`, `FACEBOOK_URL`). Until set, the site shows placeholders and the log prints a `[launch-check]` warning. Unset social links are hidden. |
+| **Admin → Terms & conditions** and **Admin → Refund policy** | Fill in `[X hours/days]` and the liability wording. Have an advocate review the terms, refund policy and privacy policy. |
+| `src/app/(site)/privacy/page.tsx` | Retention periods and any other wording in `[brackets]`. |
 | Sample events (`SEED_DEMO=true`) | The seven demo events use realistic Kenyan trails, but **prices, meeting points and instructors are placeholders**. Edit or delete them in the admin panel, or start with `SEED_DEMO=false` for an empty calendar. |
 | Sample merch (`SEED_DEMO=true`) | Six starter items (tee, hoodie, cap, bottle, buff, tote) with **placeholder prices** and branded illustrations instead of photos. Edit, add photos or remove them in **Admin → Merch shop**. |
 | Photos | Replace or add albums in **Admin → Memories** with real photos from your events. Add cover photos to events in **Admin → Events**. |

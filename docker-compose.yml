@@ -2,8 +2,9 @@
 #   1. cp .env.example .env   (then edit the values)
 #   2. docker compose up -d --build
 #   3. open http://localhost:3000  (admin: /admin)
-# For automatic HTTPS on a server with a domain: set DOMAIN in .env and run
+# For automatic HTTPS with the bundled Caddy (servers WITHOUT Nginx Proxy Manager): set DOMAIN in .env and run
 #   docker compose --profile https up -d --build
+# Server with Nginx Proxy Manager: use docker-compose.prod.yml instead.
 
 services:
   db:
@@ -37,8 +38,17 @@ services:
       SITE_URL: ${SITE_URL:-http://localhost:3000}
       SEED_DEMO: ${SEED_DEMO:-true}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SITE_EMAIL: ${SITE_EMAIL:-}
+      SITE_PHONE: ${SITE_PHONE:-}
+      SITE_WHATSAPP: ${SITE_WHATSAPP:-}
+      MPESA_PAYBILL: ${MPESA_PAYBILL:-}
+      INSTAGRAM_URL: ${INSTAGRAM_URL:-}
+      TIKTOK_URL: ${TIKTOK_URL:-}
+      FACEBOOK_URL: ${FACEBOOK_URL:-}
     ports:
-      - "${WEB_PORT:-3000}:3000"
+      # Only reachable from this machine by default. Docker-published ports bypass UFW, so
+      # don't expose this on a server: use docker-compose.prod.yml behind Nginx Proxy Manager.
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-3000}:3000"
     volumes:
       - uploads:/app/data
 

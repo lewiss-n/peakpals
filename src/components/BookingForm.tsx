@@ -32,7 +32,7 @@ export function BookingForm({ eventId, price, maxSpots, title, policy }: { event
   const err = state.errors ?? {};
 
   if (state.ok && state.data) {
-    const d = state.data as { reference: string; total: number; count: number };
+    const d = state.data as { reference: string; total: number; count: number; paybill?: string };
     return (
       <div className="mt-5 text-center" role="status">
         <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-navy/12 bg-blue text-white"><Icon name="check" className="size-9" strokeWidth={3} /></div>
@@ -41,7 +41,7 @@ export function BookingForm({ eventId, price, maxSpots, title, policy }: { event
         <div className="mt-4 rounded-2xl border-2 border-dashed border-navy/30 bg-sky p-4 text-left">
           <p className="font-display text-sm font-bold text-slate">Your booking reference</p>
           <p className="font-display text-3xl font-bold tracking-wider text-blue">{d.reference}</p>
-          <p className="mt-3 text-sm">To confirm your spot, pay <b>{kes(d.total)}</b> via {site.payment.method} <b>{site.payment.paybill}</b>, using {site.payment.account} as the account number. We&apos;ll then send your trail brief.</p>
+          <p className="mt-3 text-sm">To confirm your spot, pay <b>{kes(d.total)}</b> via {site.payment.method} <b>{d.paybill ?? site.payment.paybill}</b>, using {site.payment.account} as the account number. We&apos;ll then send your trail brief.</p>
         </div>
         <p className="hand mt-4 text-2xl text-ember">See you at the trailhead!</p>
         <Link href="/events" className="btn btn-ghost mt-4">Browse more events</Link>

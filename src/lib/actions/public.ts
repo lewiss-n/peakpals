@@ -1,19 +1,17 @@
 "use server";
 
+import { clientIp } from "@/lib/client-ip";
+import { site } from "@/lib/site";
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { db, schema } from "../db";
 import { rateLimit } from "../ratelimit";
 
 export type FormState = { ok: boolean; message?: string; errors?: Record<string, string>; data?: Record<string, unknown> };
 
-async function clientKey() {
-  const h = await headers();
-  return (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "local";
-}
+const clientKey = clientIp;
 
 const phone = z.string().trim().min(9, "Enter a phone number we can reach you on").max(40).regex(/^[+\d][\d\s()-]{7,}$/, "Enter a valid phone number");
 
@@ -24,15 +22,15 @@ const bookingSchema = z.object({
   phone,
   participants: z.array(z.object({
     name: z.string().trim().min(2, "Add a name for each participant").max(120),
-    age: z.coerce.number({ invalid_type_error: "Add an age" }).int().min(13, "Participants must be 13 or older").max(100, "Check the age"),
+    age: z.coerce.number({ error: "Add an age" }).int().min(13, "Participants must be 13 or older").max(100, "Check the age"),
   })).min(1).max(10),
   guardianName: z.string().trim().max(120).optional(),
   guardianPhone: z.string().trim().max(40).optional(),
   guardianConsent: z.boolean(),
   photoConsent: z.boolean(),
-  dataConsent: z.literal(true, { errorMap: () => ({ message: "Please agree to how we handle your data" }) }),
-  termsAccepted: z.literal(true, { errorMap: () => ({ message: "Please accept the terms to book" }) }),
-  policyAccepted: z.literal(true, { errorMap: () => ({ message: "Please read and agree to the cancellation and refund policy" }) }),
+  dataConsent: z.literal(true, { error: "Please agree to how we handle your data" }),
+  termsAccepted: z.literal(true, { error: "Please accept the terms to book" }),
+  policyAccepted: z.literal(true, { error: "Please read and agree to the cancellation and refund policy" }),
   notes: z.string().trim().max(1000).optional(),
   website: z.string().max(0).optional(), // honeypot
 });
@@ -60,7 +58,7 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
   if (!parsed.success) {
     const errors: Record<string, string> = {};
     for (const i of parsed.error.issues) {
-      const k = i.path[0] === "participants" ? `participants.${i.path[1] ?? 0}.${i.path[2] ?? "name"}` : String(i.path[0]);
+      const k = i.path[0] === "participants" ? `participants.${String(i.path[1] ?? 0)}.${String(i.path[2] ?? "name")}` : String(i.path[0]);
       errors[k] ??= i.message;
     }
     return { ok: false, message: "Please check the highlighted fields.", errors };
@@ -99,7 +97,7 @@ export async function createBooking(_prev: FormState, fd: FormData): Promise<For
     if ("error" in result) return { ok: false, message: result.error };
     revalidatePath("/events");
     revalidatePath("/");
-    return { ok: true, data: result };
+    return { ok: true, data: { ...result, paybill: site.payment.paybill } };
   } catch (e) {
     console.error("booking failed", e);
     return { ok: false, message: "Something went wrong saving your booking. Please try again." };
@@ -124,7 +122,7 @@ const enquirySchema = z.object({
   preferredDate: z.string().trim().max(60).optional(),
   interests: z.array(z.string().max(40)).max(6),
   message: z.string().trim().max(2000).optional(),
-  dataConsent: z.literal(true, { errorMap: () => ({ message: "Please agree so we can contact you" }) }),
+  dataConsent: z.literal(true, { error: "Please agree so we can contact you" }),
 });
 
 export async function createEnquiry(_prev: FormState, fd: FormData): Promise<FormState> {
@@ -155,10 +153,10 @@ const orderSchema = z.object({
   name: z.string().trim().min(2, "Tell us your name").max(120),
   email: z.string().trim().toLowerCase().email("Enter a valid email address").max(255),
   phone,
-  delivery: z.enum(["PICKUP_EVENT", "DELIVERY_NAIROBI", "COURIER"], { errorMap: () => ({ message: "Choose how you'd like to get it" }) }),
+  delivery: z.enum(["PICKUP_EVENT", "DELIVERY_NAIROBI", "COURIER"], { error: "Choose how you'd like to get it" }),
   address: z.string().trim().max(500).optional(),
   notes: z.string().trim().max(1000).optional(),
-  dataConsent: z.literal(true, { errorMap: () => ({ message: "Please agree to how we handle your data" }) }),
+  dataConsent: z.literal(true, { error: "Please agree to how we handle your data" }),
 });
 
 export async function createMerchOrder(_prev: FormState, fd: FormData): Promise<FormState> {
@@ -190,5 +188,5 @@ export async function createMerchOrder(_prev: FormState, fd: FormData): Promise<
     unitPriceKes: p.priceKes, totalKes: total, name: d.name, email: d.email, phone: d.phone, delivery: d.delivery,
     address: d.delivery === "PICKUP_EVENT" ? null : d.address ?? null, notes: d.notes ?? null,
   });
-  return { ok: true, data: { reference, total, name: p.name, quantity: d.quantity } };
+  return { ok: true, data: { reference, total, name: p.name, quantity: d.quantity, paybill: site.payment.paybill } };
 }

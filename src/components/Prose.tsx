@@ -11,7 +11,6 @@ export function LegalPage({ title, updated, children }: { title: string; updated
         <div className="text-[17px] leading-relaxed text-navy/85 [&_a]:font-bold [&_a]:text-blue [&_a]:underline [&_b]:text-navy [&_h2]:mb-3 [&_h2]:mt-10 [&_h2]:text-2xl [&_li]:ml-5 [&_li]:list-disc [&_li]:pl-1 [&_p]:mb-4 [&_ul]:mb-4 [&_ul]:space-y-2">
           {children}
         </div>
-        <p className="mt-10 rounded-2xl bg-sky p-5 text-sm text-slate">This page is a plain-language starting point. Please have it reviewed by a qualified advocate before launch.</p>
       </div>
     </>
   );

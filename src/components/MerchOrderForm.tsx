@@ -21,7 +21,7 @@ export function MerchOrderForm({ productId, price, sizes, colors, name: productN
   const E = (k: string) => err[k] && <p className="mt-1 text-sm font-semibold text-ember">{err[k]}</p>;
 
   if (state.ok && state.data) {
-    const d = state.data as { reference: string; total: number; quantity: number };
+    const d = state.data as { reference: string; total: number; quantity: number; paybill?: string };
     return (
       <div className="text-center" role="status">
         <div className="mx-auto flex size-16 items-center justify-center rounded-full border border-navy/12 bg-blue text-white"><Icon name="check" className="size-9" strokeWidth={3} /></div>
@@ -30,7 +30,7 @@ export function MerchOrderForm({ productId, price, sizes, colors, name: productN
         <div className="mt-4 rounded-2xl border-2 border-dashed border-navy/30 bg-sky p-4 text-left">
           <p className="font-display text-sm font-bold text-slate">Your order reference</p>
           <p className="font-display text-3xl font-bold tracking-wider text-blue">{d.reference}</p>
-          <p className="mt-3 text-sm">To confirm your order, pay <b>{kes(d.total)}</b>{v.delivery !== "PICKUP_EVENT" ? " plus the delivery fee we confirm with you" : ""} via {site.payment.method} <b>{site.payment.paybill}</b>, using {site.payment.account} as the account number.</p>
+          <p className="mt-3 text-sm">To confirm your order, pay <b>{kes(d.total)}</b>{v.delivery !== "PICKUP_EVENT" ? " plus the delivery fee we confirm with you" : ""} via {site.payment.method} <b>{d.paybill ?? site.payment.paybill}</b>, using {site.payment.account} as the account number.</p>
         </div>
         <p className="hand mt-4 text-2xl text-ember">Wear it to the summit!</p>
         <Link href="/shop" className="btn btn-ghost mt-4">Back to the shop</Link>

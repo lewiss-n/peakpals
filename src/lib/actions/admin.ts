@@ -1,9 +1,10 @@
 "use server";
 
+import { clientIp } from "@/lib/client-ip";
+
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { and, eq, ne } from "drizzle-orm";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db, schema } from "../db";
@@ -23,7 +24,7 @@ async function dummy() {
 export async function login(_p: FormState, fd: FormData): Promise<FormState> {
   const email = String(fd.get("email") ?? "").trim().toLowerCase();
   const password = String(fd.get("password") ?? "");
-  const ip = ((await headers()).get("x-forwarded-for") ?? "local").split(",")[0].trim();
+  const ip = await clientIp();
   if (!rateLimit(`login:${ip}`, 10, 15 * 60_000) || !rateLimit(`login:${email}`, 8, 15 * 60_000)) {
     return { ok: false, message: "Too many sign-in attempts. Wait 15 minutes and try again." };
   }
@@ -79,8 +80,8 @@ const eventSchema = z.object({
   distanceKm: z.coerce.number().positive().max(1000).optional(),
   elevationGainM: z.coerce.number().int().min(0).max(9000).optional(),
   highestPointM: z.coerce.number().int().min(0).max(9000).optional(),
-  priceKes: z.coerce.number({ invalid_type_error: "Add a price" }).int().min(0).max(10_000_000),
-  capacity: z.coerce.number({ invalid_type_error: "Add the number of spots" }).int().min(1, "At least 1 spot").max(10000),
+  priceKes: z.coerce.number({ error: "Add a price" }).int().min(0).max(10_000_000),
+  capacity: z.coerce.number({ error: "Add the number of spots" }).int().min(1, "At least 1 spot").max(10000),
   guideRatio: z.string().trim().max(60).optional(),
   instructor: z.string().trim().max(120).optional(),
   summary: z.string().trim().min(10, "Write a one-line summary").max(280),
@@ -233,7 +234,7 @@ const productSchema = z.object({
   art: z.enum(["tee", "hoodie", "cap", "bottle", "buff", "tote"]),
   summary: z.string().trim().min(10, "Write a short summary").max(200),
   description: z.string().trim().max(5000).optional(),
-  priceKes: z.coerce.number({ invalid_type_error: "Add a price" }).int().min(0).max(10_000_000),
+  priceKes: z.coerce.number({ error: "Add a price" }).int().min(0).max(10_000_000),
   sortOrder: z.coerce.number().int().min(0).max(9999).optional(),
   images: z.array(z.string().uuid()).max(12),
 });

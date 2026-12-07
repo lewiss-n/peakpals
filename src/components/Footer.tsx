@@ -46,12 +46,12 @@ export function Footer() {
               <li className="inline-flex items-center gap-2.5 text-white/60"><Icon name="pin" className="size-4" />{site.city}</li>
             </ul>
           </div>
-          <div>
+          {site.socials.length > 0 && <div>
             <h3 className="mb-4 font-display text-sm font-bold uppercase tracking-[0.18em] !text-orange">Follow</h3>
             <ul className="space-y-2.5 text-white/85">
               {site.socials.map((s) => <li key={s.label}><a className="inline-flex items-center gap-2 transition-colors hover:text-orange" href={s.href} target="_blank" rel="noopener">{s.label}<Icon name="external" className="size-3.5 opacity-60" /></a></li>)}
             </ul>
-          </div>
+          </div>}
         </div>
 
         <div className="flex flex-col gap-3 border-t border-white/10 pt-8 text-sm text-white/55 sm:flex-row sm:items-center sm:justify-between">

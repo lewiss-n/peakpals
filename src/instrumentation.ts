@@ -9,6 +9,12 @@ export async function register() {
     for (let i = 1; i <= attempts; i++) {
       try {
         await bootstrap();
+        if (process.env.NODE_ENV === "production") {
+          const { placeholderDetails } = await import("./lib/site");
+          const missing = placeholderDetails();
+          if (missing.length) console.warn(`[launch-check] still using placeholder values, set these in .env: ${missing.join(", ")}`);
+          if (process.env.SEED_DEMO === "true") console.warn("[launch-check] SEED_DEMO=true: demo events and merch are added to an empty database");
+        }
         return;
       } catch (e) {
         const code = (e as { code?: string })?.code ?? "";
