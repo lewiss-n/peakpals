@@ -15,6 +15,7 @@ You need Docker Desktop (Windows/Mac) or Docker Engine (Linux).
 ```bash
 cp .env.example .env
 # Edit .env: set POSTGRES_PASSWORD, AUTH_SECRET, ADMIN_EMAIL and ADMIN_PASSWORD
+docker network create proxy     # once
 docker compose up -d --build
 ```
 
@@ -28,143 +29,159 @@ On first start the app automatically:
 
 Generate a strong `AUTH_SECRET` with `openssl rand -base64 48`.
 
-## Production on a VPS with Nginx Proxy Manager
+On your own computer, `docker-compose.override.yml` is picked up automatically and builds the image from your
+local code. The droplet skips it (see below).
 
-This is the recommended production setup: a Linux server running Docker, with
-[Nginx Proxy Manager](https://nginxproxymanager.com) (NPM) in front for HTTPS. It uses
-`docker-compose.prod.yml`, which:
+---
 
-- publishes **no ports** to the internet: NPM reaches the site over the shared `proxy` Docker network
-  (Docker-published ports bypass UFW, so this matters),
-- forces secure cookies and turns demo content off by default,
-- runs a **backup** container that saves the database and uploads every night.
+## Deploy on a DigitalOcean droplet with Nginx Proxy Manager
 
-### How updates reach the server
+This is the production setup, the same way the Istilda site runs. Nginx Proxy Manager handles the domain and
+the free HTTPS certificate; the site itself is never exposed to the internet directly:
 
-The server is too small to build the site, so the work is split:
-
-1. **GitHub builds.** On every push to `master`, GitHub Actions (`.github/workflows/build-image.yml`) builds
-   the Docker image and stores it in GitHub's container registry as `ghcr.io/lewiss-n/peakpals:latest`
-   (plus `:sha-<commit>` for each version). It doesn't touch the server.
-2. **The server fetches.** Every 5 minutes, `scripts/auto-update.sh` checks for a newer `:latest`. If there
-   is one, it pulls it, restarts the site and waits for it to report healthy. If the new version doesn't
-   come up healthy, the script **rolls back** to the previous one by itself and skips that version until a
-   newer one is built. Everything is logged to `~/apps/peak-pals/auto-update.log`.
-
-So a change goes live about 5 to 10 minutes after you push: the build time plus the next check.
-
-### One-time setup
-
-Before you start: the server has Docker, Nginx Proxy Manager is running on the `proxy` network, and your
-domain's DNS has `A` records for `@` and `www` pointing at the server's IP.
-
-**1. Build the first image.** Commit and push to `master`, then wait for the run in the repository's
-**Actions** tab to go green (about 5 minutes the first time).
-
-**2. Copy the server files.** From the project folder on your computer:
-
-```bash
-ssh hiker@YOUR_SERVER_IP "mkdir -p ~/apps/peak-pals/scripts"
-scp docker-compose.prod.yml hiker@YOUR_SERVER_IP:~/apps/peak-pals/
-scp scripts/auto-update.sh scripts/install-auto-update.sh scripts/backup-loop.sh hiker@YOUR_SERVER_IP:~/apps/peak-pals/scripts/
-scp .env.production.example hiker@YOUR_SERVER_IP:~/apps/peak-pals/.env
+```
+visitors ──https──▶ Nginx Proxy Manager (ports 80, 443)
+                          │  "proxy" Docker network
+                          ▼
+                    peakpals-web:3000 ──private network──▶ peakpals-db (PostgreSQL)
+                                                           peakpals-backup (daily backups)
 ```
 
-Copy these again only if you change them in the repo. Normal code changes don't need it.
+The droplet never builds the site. GitHub builds the image on every push (`.github/workflows/docker-image.yml`)
+and the droplet downloads it. Running, the whole site uses about 300–500 MB.
 
-**3. Fill in the settings** on the server:
+Peak Pals can share a droplet with Istilda: different container names, volumes and ports (Peak Pals answers
+health checks on `127.0.0.1:3001`, Istilda on `3000`), and both sit behind the same Nginx Proxy Manager.
 
-```bash
-ssh hiker@YOUR_SERVER_IP
-nano ~/apps/peak-pals/.env      # fill in every value; make secrets with: openssl rand -base64 48
-chmod 600 ~/apps/peak-pals/.env
-```
+**1. Droplet, Docker, firewall.** If the droplet is already set up for Istilda (Docker, swap, the `proxy`
+network and Nginx Proxy Manager), skip to step 3. Otherwise follow steps 1 to 5 of Istilda's README, or run
+`setup-vps.sh`, then `docker network create proxy`. For the firewall, `sudo bash scripts/firewall.sh` allows
+only SSH, 80 and 443 and makes Docker obey the same rules (it's the same script as Istilda's).
 
-**4. Let the server read the image.** The image is private, so the server needs a read-only GitHub token:
-on GitHub go to **Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new
-token**, tick only **`read:packages`**, and set an expiry. Then on the server:
+**2. Point your domain at it.** At your domain registrar, add `A` records for `@` and `www` with the
+droplet's IP address.
 
-```bash
-docker login ghcr.io -u YOUR_GITHUB_USERNAME     # paste the token as the password
-```
-
-Docker saves it in `~/.docker/config.json`; that token can only download images. When it expires, the log
-says the pull failed: make a new token and run `docker login` again. (Alternatively, make the package public
-under your GitHub profile → **Packages** → `peakpals` → **Package settings**. The image holds the built site,
-no secrets, so this is safe and removes the need for a token.)
-
-**5. Start the site and switch on automatic updates:**
+**3. Get the code and create the settings file.** The droplet fetches the code with a read-only **deploy
+key**, so updates never need a password. Make one on the droplet:
 
 ```bash
-cd ~/apps/peak-pals
-bash scripts/install-auto-update.sh     # adds the 5-minute check to cron
-scripts/auto-update.sh                  # first run: pulls the image and starts everything
+ssh-keygen -t ed25519 -C "peakpals droplet" -f ~/.ssh/peakpals_deploy -N ""
+printf 'Host github-peakpals\n  HostName github.com\n  User git\n  IdentityFile ~/.ssh/peakpals_deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
+cat ~/.ssh/peakpals_deploy.pub     # copy this line
 ```
 
-**6. Add the site in Nginx Proxy Manager** (Hosts → Proxy Hosts → Add Proxy Host):
-
-| Tab | Setting |
-|---|---|
-| Details | Domain names: `peakpals.co.ke`, `www.peakpals.co.ke` · Scheme: `http` · Forward hostname: `peakpals-web` · Forward port: `3000` · **Block common exploits** on · **Websockets support** on |
-| SSL | Request a new SSL certificate · **Force SSL** · **HTTP/2 support** · **HSTS enabled** |
-| Advanced | `client_max_body_size 250m;` (so video uploads aren't cut off) |
-
-Open `https://your-domain`, then `/admin` and sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Change the
-password under **Admin → Settings**. Check the log for `[launch-check]` warnings about placeholder values:
+On GitHub: the repository → **Settings → Deploy keys → Add deploy key**, paste the line, leave **Allow write
+access** off. (Each repository needs its own key: GitHub won't accept Istilda's deploy key a second time.)
+Then:
 
 ```bash
-cd ~/apps/peak-pals && docker compose -f docker-compose.prod.yml logs web | grep -E "bootstrap|launch-check"
+cd ~
+git clone git@github-peakpals:lewiss-n/peakpals.git
+cd peakpals
+sh scripts/setup-env.sh
 ```
 
-### Day to day
+`setup-env.sh` asks for the domain, admin email, contact details and M-Pesa Paybill, creates `.env` with
+strong random passwords, and shows the admin password once. Save it in your password manager.
 
-| To… | Do this |
-|---|---|
-| Release a change | Push to `master`. It's live within about 10 minutes. |
-| Update right now | On the server: `~/apps/peak-pals/scripts/auto-update.sh` |
-| See what happened | `tail -n 30 ~/apps/peak-pals/auto-update.log` |
-| Change a setting in `.env` | `cd ~/apps/peak-pals && docker compose -f docker-compose.prod.yml up -d` |
-| Go back to an older version | In `.env` set `WEB_IMAGE=ghcr.io/lewiss-n/peakpals:sha-<commit>` (the tags are listed in the Actions run summary), then `docker compose -f docker-compose.prod.yml up -d`. Automatic updates pause while a version is pinned; remove the line to resume. |
-| Stop automatic updates | `crontab -l \| grep -v peakpals-auto-update \| crontab -` |
+**4. Start the site.** First check that GitHub has built the image: on the repository's **Actions** tab, the
+latest "Build Docker image" run should have a green tick (about 5 minutes after a push).
 
-Database migrations run automatically when the site starts.
+The repository is private, so the image is too. If the droplet is already logged in to `ghcr.io` for Istilda,
+that login works here as well. Otherwise create a token at GitHub › Settings › Developer settings › Personal
+access tokens › **Tokens (classic)** with only **`read:packages`**, then:
+
+```bash
+docker login ghcr.io -u lewiss-n
+```
+
+and paste the token as the password. Then start the site:
+
+```bash
+sh scripts/deploy.sh
+```
+
+It downloads the image, starts everything and waits until the site reports healthy
+(`curl http://127.0.0.1:3001/api/health` should answer `{"ok":true}`).
+
+**5. Add the proxy host in Nginx Proxy Manager.** Go to **Hosts › Proxy Hosts › Add Proxy Host**:
+
+| Field | Value |
+| --- | --- |
+| Domain Names | `peakpals.co.ke` and `www.peakpals.co.ke` |
+| Scheme | `http` |
+| Forward Hostname / IP | `peakpals-web` |
+| Forward Port | `3000` |
+| Block Common Exploits | on |
+| Websockets Support | on |
+
+On the **SSL** tab choose **Request a new SSL Certificate**, turn on **Force SSL**, **HTTP/2 Support** and
+**HSTS Enabled**, agree to the terms and save. On the **Advanced** tab add `client_max_body_size 250m;` so
+video uploads aren't cut off.
+
+Open `https://peakpals.co.ke` and `https://peakpals.co.ke/admin`. Check the log for anything still on a
+placeholder value: `docker compose logs web | grep launch-check`.
+
+**6. Automatic updates (recommended).** Make the droplet update itself after every push, once:
+
+```bash
+sudo sh scripts/install-auto-deploy.sh
+```
+
+Every 2 minutes the droplet checks GitHub. When there's a new commit and GitHub has finished building its
+image, it runs `deploy.sh` by itself, so a push goes live about 5–7 minutes later with nothing to do on the
+server. The droplet only reaches out to GitHub; GitHub gets no access to the droplet. Watch it with
+`journalctl -u peakpals-auto-deploy -f`; turn it off with `sudo sh scripts/install-auto-deploy.sh --remove`.
+
+**Updating by hand:** `cd ~/peakpals && sh scripts/deploy.sh`. It pulls the latest code, downloads the image
+GitHub built for it (waiting if GitHub is still building), restarts the site, waits until it reports healthy,
+and cleans up old images. Your database, uploads and backups are kept.
+
+**Changing a setting** in `.env`: `cd ~/peakpals && docker compose up -d`.
+
+**Going back to an older version:** set `WEB_IMAGE=ghcr.io/lewiss-n/peakpals:<full commit sha>` in `.env`
+and run `docker compose up -d`. Remove the line to follow the latest again. (Automatic updates keep checking
+GitHub's newest commit, so turn them off while a version is pinned.)
 
 ### Backups
 
-The `backup` container writes to `~/apps/peak-pals/backups` every night at `BACKUP_TIME` (default 02:30),
+The `peakpals-backup` container writes to `~/peakpals/backups` every night at `BACKUP_TIME` (default 02:30),
 and once on start-up if today's backup hasn't run:
 
 - `backups/db/peakpals-<date>.dump`: the database, kept `DB_KEEP_DAYS` (default 14)
 - `backups/uploads/uploads-<date>.tar.gz`: all photos and videos, kept `UPLOADS_KEEP_DAYS` (default 3)
 
-Check it's working: `docker compose -f docker-compose.prod.yml logs backup`.
+Check it's working: `docker compose logs backup`.
 
-**Keep a copy off the server.** If the droplet is lost, so is `./backups`. Turn on DigitalOcean's weekly
-droplet backups, and/or copy the folder to your computer regularly:
+**Keep a copy off the server.** If the droplet is lost, so is `./backups`. Turn on DigitalOcean's droplet
+backups, and/or copy the folder to your computer regularly:
 
 ```bash
-scp -r hiker@YOUR_SERVER_IP:~/apps/peak-pals/backups ./peak-pals-backups
+scp -r hiker@YOUR_DROPLET_IP:~/peakpals/backups ./peakpals-backups
 ```
 
 **Restore** (replaces the current data):
 
 ```bash
-cd ~/apps/peak-pals
-C="docker compose -f docker-compose.prod.yml"
+cd ~/peakpals
 # database
-$C exec -T db pg_restore -U peakpals -d peakpals --clean --if-exists --no-owner < backups/db/peakpals-YYYY-MM-DD_HHMM.dump
+docker compose exec -T db pg_restore -U peakpals -d peakpals --clean --if-exists --no-owner < backups/db/peakpals-YYYY-MM-DD_HHMM.dump
 # uploads (the volume is named peakpals_uploads)
 docker run --rm -v peakpals_uploads:/restore -v "$PWD/backups:/backups:ro" alpine \
   tar -xzf /backups/uploads/uploads-YYYY-MM-DD_HHMM.tar.gz -C /restore
-$C restart web
+docker compose restart web
 ```
 
-### Servers without Nginx Proxy Manager
+### If something's wrong
 
-The plain `docker-compose.yml` includes an optional [Caddy](https://caddyserver.com) proxy that gets HTTPS
-certificates automatically. Set `DOMAIN`, `SITE_URL=https://…`, `COOKIE_SECURE=true` and `SEED_DEMO=false`
-in `.env`, then run `docker compose --profile https up -d --build`. Ports 80 and 443 must be free.
-Without the profile, the site only listens on `127.0.0.1:3000` (for local use).
+| You see | Fix |
+| --- | --- |
+| `network proxy declared as external, but could not be found` | Run `docker network create proxy` once, then start again. |
+| 502 Bad Gateway from Nginx Proxy Manager | Nginx Proxy Manager isn't on the `proxy` network, or the site isn't running: check `docker compose ps` and `docker compose logs web`. |
+| `port is already allocated` on 3001 | Another site uses it. Set a free `WEB_PORT` in `.env` (e.g. 3002) and run `sh scripts/deploy.sh`. |
+| The droplet freezes during an update | It's building instead of downloading. Make sure `.env` has `COMPOSE_FILE=docker-compose.yml` (`deploy.sh` adds it) and use `sh scripts/deploy.sh`, not `docker compose up --build`. |
+| `deploy.sh` says access denied | The image is private: run `docker login ghcr.io -u lewiss-n` with a `read:packages` token (step 4). |
+| `deploy.sh` keeps waiting for GitHub | The build on GitHub failed or hasn't started. Open the **Actions** tab on GitHub to see why. |
 
 ---
 

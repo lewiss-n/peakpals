@@ -1,43 +1,38 @@
-# Peak Pals Adventures: website + PostgreSQL
-#   1. cp .env.example .env   (then edit the values)
-#   2. docker compose up -d --build
-#   3. open http://localhost:3000  (admin: /admin)
-# For automatic HTTPS with the bundled Caddy (servers WITHOUT Nginx Proxy Manager): set DOMAIN in .env and run
-#   docker compose --profile https up -d --build
-# Server with Nginx Proxy Manager: use docker-compose.prod.yml instead.
+# Peak Pals Adventures: website + PostgreSQL + daily backups.
+# Visitors reach the website through Nginx Proxy Manager, which handles the domain and HTTPS.
+# See "Deploy on a DigitalOcean droplet" in README.md.
+#
+# The website's image is built by GitHub (.github/workflows/docker-image.yml) and downloaded
+# from ghcr.io, so a small droplet never has to build it. On your own computer,
+# docker-compose.override.yml adds the build step back, so `docker compose up -d --build`
+# builds from your local code. The droplet's .env sets COMPOSE_FILE=docker-compose.yml,
+# which skips that override, so the droplet can't start a build by accident.
+
+# A fixed project name keeps the same database and upload volumes whatever the folder is called.
+name: peakpals
+
+x-logging: &logging
+  # Cap log files so they can't slowly fill the droplet's disk.
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
 
 services:
-  db:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-peakpals}
-      POSTGRES_USER: ${POSTGRES_USER:-peakpals}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
+  # ---------- The website ----------
   web:
-    build: .
-    image: peak-pals-web:latest
+    image: ${WEB_IMAGE:-ghcr.io/lewiss-n/peakpals:latest}
+    container_name: peakpals-web
     restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-peakpals}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-peakpals}
+      DATABASE_URL: postgres://${POSTGRES_USER:-peakpals}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-peakpals}
       AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET in .env}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ADMIN_NAME: ${ADMIN_NAME:-Peak Pals Admin}
-      SITE_URL: ${SITE_URL:-http://localhost:3000}
-      SEED_DEMO: ${SEED_DEMO:-true}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SITE_URL: ${SITE_URL:?Set SITE_URL in .env}
+      SEED_DEMO: ${SEED_DEMO:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
       SITE_EMAIL: ${SITE_EMAIL:-}
       SITE_PHONE: ${SITE_PHONE:-}
       SITE_WHATSAPP: ${SITE_WHATSAPP:-}
@@ -45,30 +40,99 @@ services:
       INSTAGRAM_URL: ${INSTAGRAM_URL:-}
       TIKTOK_URL: ${TIKTOK_URL:-}
       FACEBOOK_URL: ${FACEBOOK_URL:-}
+      # Keeps Node's memory in check on a small droplet (photo resizing and video uploads need a bit more).
+      NODE_OPTIONS: "--max-old-space-size=384"
+      TZ: Africa/Nairobi
+    mem_limit: 768m
+    # Reachable only from the server itself (for health checks with curl). The public reaches
+    # the site through Nginx Proxy Manager, at http://peakpals-web:3000 on the proxy network.
+    # 3001 by default so it doesn't clash with other sites on the droplet (Istilda uses 3000).
     ports:
-      # Only reachable from this machine by default. Docker-published ports bypass UFW, so
-      # don't expose this on a server: use docker-compose.prod.yml behind Nginx Proxy Manager.
-      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-3000}:3000"
+      - "127.0.0.1:${WEB_PORT:-3001}:3000"
     volumes:
+      # Uploaded photos and videos live here.
       - uploads:/app/data
+    networks:
+      - internal
+      - proxy
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
 
-  caddy:
-    image: caddy:2.8-alpine
-    profiles: ["https"]
+  # ---------- PostgreSQL database ----------
+  db:
+    image: postgres:16-alpine
+    container_name: peakpals-db
     restart: unless-stopped
-    depends_on: [web]
     environment:
-      DOMAIN: ${DOMAIN:-}
-    ports:
-      - "80:80"
-      - "443:443"
+      POSTGRES_DB: ${POSTGRES_DB:-peakpals}
+      POSTGRES_USER: ${POSTGRES_USER:-peakpals}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TZ: Africa/Nairobi
+    # Memory settings sized for a small droplet; plenty for a site this size.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - effective_cache_size=192MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - max_connections=30
+    mem_limit: 384m
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
+      - pgdata:/var/lib/postgresql/data
+    # Only on the private network: not published, and not visible to the proxy.
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    shm_size: 128mb
+    logging: *logging
+
+  # ---------- Daily backups of the database and uploads into ./backups ----------
+  backup:
+    image: postgres:16-alpine
+    container_name: peakpals-backup
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-peakpals}
+      PGUSER: ${POSTGRES_USER:-peakpals}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TZ: Africa/Nairobi
+      BACKUP_TIME: ${BACKUP_TIME:-02:30}
+      DB_KEEP_DAYS: ${DB_KEEP_DAYS:-14}
+      UPLOADS_KEEP_DAYS: ${UPLOADS_KEEP_DAYS:-3}
+    volumes:
+      - ./backups:/backups
+      - uploads:/uploads:ro
+      - ./scripts/backup-loop.sh:/backup-loop.sh:ro
+    entrypoint: ["/bin/sh", "/backup-loop.sh"]
+    mem_limit: 128m
+    networks:
+      - internal
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+networks:
+  # Private network for the website, database and backups.
+  internal:
+  # Shared with Nginx Proxy Manager. Create it once with:  docker network create proxy
+  # If your Nginx Proxy Manager is already on another network, put its name in PROXY_NETWORK in .env.
+  proxy:
+    name: ${PROXY_NETWORK:-proxy}
+    external: true
 
 volumes:
   pgdata:
   uploads:
-  caddy_data:
-  caddy_config:
