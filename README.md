@@ -61,25 +61,18 @@ only SSH, 80 and 443 and makes Docker obey the same rules (it's the same script 
 **2. Point your domain at it.** At your domain registrar, add `A` records for `@` and `www` with the
 droplet's IP address.
 
-**3. Get the code and create the settings file.** The droplet fetches the code with a read-only **deploy
-key**, so updates never need a password. Make one on the droplet:
-
-```bash
-ssh-keygen -t ed25519 -C "peakpals droplet" -f ~/.ssh/peakpals_deploy -N ""
-printf 'Host github-peakpals\n  HostName github.com\n  User git\n  IdentityFile ~/.ssh/peakpals_deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
-cat ~/.ssh/peakpals_deploy.pub     # copy this line
-```
-
-On GitHub: the repository → **Settings → Deploy keys → Add deploy key**, paste the line, leave **Allow write
-access** off. (Each repository needs its own key: GitHub won't accept Istilda's deploy key a second time.)
-Then:
+**3. Get the code and create the settings file:**
 
 ```bash
 cd ~
-git clone git@github-peakpals:lewiss-n/peakpals.git
+git clone https://github.com/lewiss-n/peakpals.git
 cd peakpals
 sh scripts/setup-env.sh
 ```
+
+The repository is public, so no password, token or deploy key is needed, and automatic updates can fetch
+without one too. (If you ever make it private: add a read-only deploy key under the repository's
+**Settings → Deploy keys** and switch the remote with `git remote set-url origin git@github.com:lewiss-n/peakpals.git`.)
 
 `setup-env.sh` asks for the domain, admin email, contact details and M-Pesa Paybill, creates `.env` with
 strong random passwords, and shows the admin password once. Save it in your password manager.
@@ -87,15 +80,9 @@ strong random passwords, and shows the admin password once. Save it in your pass
 **4. Start the site.** First check that GitHub has built the image: on the repository's **Actions** tab, the
 latest "Build Docker image" run should have a green tick (about 5 minutes after a push).
 
-The repository is private, so the image is too. If the droplet is already logged in to `ghcr.io` for Istilda,
-that login works here as well. Otherwise create a token at GitHub › Settings › Developer settings › Personal
-access tokens › **Tokens (classic)** with only **`read:packages`**, then:
-
-```bash
-docker login ghcr.io -u lewiss-n
-```
-
-and paste the token as the password. Then start the site:
+The repository is public, so GitHub makes the image public too and the droplet downloads it without logging
+in. (If you ever make the repository private, log the droplet in once with `docker login ghcr.io -u lewiss-n`
+and a classic token with only **`read:packages`** as the password.) Then start the site:
 
 ```bash
 sh scripts/deploy.sh
@@ -180,7 +167,7 @@ docker compose restart web
 | 502 Bad Gateway from Nginx Proxy Manager | Nginx Proxy Manager isn't on the `proxy` network, or the site isn't running: check `docker compose ps` and `docker compose logs web`. |
 | `port is already allocated` on 3001 | Another site uses it. Set a free `WEB_PORT` in `.env` (e.g. 3002) and run `sh scripts/deploy.sh`. |
 | The droplet freezes during an update | It's building instead of downloading. Make sure `.env` has `COMPOSE_FILE=docker-compose.yml` (`deploy.sh` adds it) and use `sh scripts/deploy.sh`, not `docker compose up --build`. |
-| `deploy.sh` says access denied | The image is private: run `docker login ghcr.io -u lewiss-n` with a `read:packages` token (step 4). |
+| `deploy.sh` says access denied | The image is private (only if the repository was made private, or the package's visibility was changed): run `docker login ghcr.io -u lewiss-n` with a `read:packages` token, or make the package public under your GitHub profile → **Packages**. |
 | `deploy.sh` keeps waiting for GitHub | The build on GitHub failed or hasn't started. Open the **Actions** tab on GitHub to see why. |
 
 ---
@@ -212,7 +199,7 @@ Notes:
 
 | Where | What |
 |---|---|
-| `.env` on the server | `SITE_EMAIL`, `SITE_PHONE`, `SITE_WHATSAPP`, `MPESA_PAYBILL` and the social links (`INSTAGRAM_URL`, `TIKTOK_URL`, `FACEBOOK_URL`). Until set, the site shows placeholders and the log prints a `[launch-check]` warning. Unset social links are hidden. |
+| `.env` on the server | `MPESA_PAYBILL`. Until it's set, the site shows a placeholder and the log prints a `[launch-check]` warning. The email, phone, WhatsApp and social links are built in (`src/lib/site.ts`); set `SITE_EMAIL`, `SITE_PHONE`, `SITE_WHATSAPP` or the `*_URL` values in `.env` only to override them. |
 | **Admin → Terms & conditions** and **Admin → Refund policy** | Fill in `[X hours/days]` and the liability wording. Have an advocate review the terms, refund policy and privacy policy. |
 | `src/app/(site)/privacy/page.tsx` | Retention periods and any other wording in `[brackets]`. |
 | Sample events (`SEED_DEMO=true`) | The seven demo events use realistic Kenyan trails, but **prices, meeting points and instructors are placeholders**. Edit or delete them in the admin panel, or start with `SEED_DEMO=false` for an empty calendar. |

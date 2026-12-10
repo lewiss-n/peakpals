@@ -15,9 +15,10 @@ ask() { printf "%s" "$1" >&2; read -r REPLY; printf '%s' "$REPLY"; }
 
 domain=$(ask "Your domain, without https:// (e.g. peakpals.co.ke): ")
 admin_email=$(ask "Admin email for signing in to /admin (e.g. admin@peakpals.co.ke): ")
-site_email=$(ask "Contact email shown on the site (e.g. hello@peakpals.co.ke): ")
-phone=$(ask "Phone number shown on the site (e.g. +254 712 345 678): ")
-whatsapp=$(ask "WhatsApp number in international format (e.g. 254712345678): ")
+echo "Contact details: press Enter to keep the defaults built into the site." >&2
+site_email=$(ask "Contact email [peakpalsadventures@gmail.com]: ")
+phone=$(ask "Phone number [0184 168 996]: ")
+whatsapp=$(ask "WhatsApp number, international format [254184168996]: ")
 paybill=$(ask "M-Pesa Paybill number (leave empty to add later): ")
 
 domain=$(printf '%s' "$domain" | sed -e 's#^https\{0,1\}://##' -e 's#/*$##')
@@ -50,13 +51,14 @@ SEED_DEMO=false
 # Database password. Set once; don't change it after the first start.
 POSTGRES_PASSWORD=$(rand 48)
 
-# Contact and payment details shown on the site.
+# Contact and payment details shown on the site. Leave empty to use the defaults in src/lib/site.ts
+# (peakpalsadventures@gmail.com, 0184 168 996, WhatsApp 254184168996 and the social links).
 SITE_EMAIL=$site_email
 SITE_PHONE=$phone
 SITE_WHATSAPP=$whatsapp
 MPESA_PAYBILL=$paybill
 
-# Social links for the footer. Leave empty to hide one.
+# Social links for the footer. Leave empty to use the defaults.
 INSTAGRAM_URL=
 TIKTOK_URL=
 FACEBOOK_URL=
